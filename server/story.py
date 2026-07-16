@@ -328,9 +328,13 @@ async def resolve_turn(story_state: dict, turn: int, total_turns: int,
                      "recognized — as if a master calligrapher redrew their sketch. "
                      "It MUST be raw SVG XML markup, a single string starting with <svg and "
                      "ending with </svg> (NOT a JSON object). Rules: "
-                     "viewBox=\"0 0 200 120\"; ONLY <path> elements (4 to 12 of them); "
-                     "each path stroke=\"#1c1a17\" fill=\"none\" stroke-linecap=\"round\" "
-                     "with stroke-width between 2 and 6; elegant flowing curves; no text, no "
+                     "viewBox=\"0 0 200 120\"; ONLY <path> elements (8 to 16 of them); "
+                     "each path fill=\"none\" stroke-linecap=\"round\" with stroke-width "
+                     "between 2 and 6; stroke=\"#1c1a17\" for most paths, and you may use "
+                     "stroke=\"#c73e3a\" (vermillion) on one or two accent paths (an eye, a "
+                     "blossom, a sun). Make it BEAUTIFUL: elegant flowing curves with "
+                     "expressive detail — face, texture strokes, motion lines — a small "
+                     "masterpiece of minimal brush art, not a crude outline. No text, no "
                      "script, no images, no other elements.\n\n" + base_text},
         ]
     else:

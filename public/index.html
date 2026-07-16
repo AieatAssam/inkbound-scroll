@@ -22,6 +22,25 @@
       <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="2" result="n" seed="3"/>
       <feDisplacementMap in="SourceGraphic" in2="n" scale="6"/>
     </filter>
+    <linearGradient id="rod-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4a3d33"/><stop offset="0.45" stop-color="#241d17"/>
+      <stop offset="0.55" stop-color="#15100c"/><stop offset="1" stop-color="#3a2f26"/>
+    </linearGradient>
+    <radialGradient id="knob-grad" cx="0.35" cy="0.3" r="1">
+      <stop offset="0" stop-color="#b8544e"/><stop offset="0.6" stop-color="#8c2f2b"/>
+      <stop offset="1" stop-color="#571a17"/>
+    </radialGradient>
+    <linearGradient id="gold-grad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8b96a"/><stop offset="0.5" stop-color="#b08d3e"/>
+      <stop offset="1" stop-color="#7d6224"/>
+    </linearGradient>
+    <g id="finial">
+      <rect x="30" y="10" width="8" height="28" rx="2" fill="url(#gold-grad)"/>
+      <circle cx="18" cy="24" r="14" fill="url(#knob-grad)"/>
+      <circle cx="18" cy="24" r="14" fill="none" stroke="url(#gold-grad)" stroke-width="2.6"/>
+      <circle cx="18" cy="24" r="6.5" fill="none" stroke="url(#gold-grad)" stroke-width="1.6" opacity="0.85"/>
+      <circle cx="18" cy="24" r="2.2" fill="url(#gold-grad)"/>
+    </g>
   </defs>
 </svg>
 
@@ -101,18 +120,14 @@
 
   <div class="scroll-area" id="scroll-area">
     <div class="scroll-stage">
-      <svg class="scroll-rod rod-top" viewBox="0 0 840 40" preserveAspectRatio="none" aria-hidden="true">
-        <defs>
-          <linearGradient id="rod-grad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stop-color="#4a3d33"/><stop offset="0.45" stop-color="#241d17"/>
-            <stop offset="0.55" stop-color="#1a140f"/><stop offset="1" stop-color="#3a2f26"/>
-          </linearGradient>
-        </defs>
-        <circle cx="16" cy="20" r="13" fill="#8c2f2b"/><circle cx="16" cy="20" r="13" fill="none" stroke="#b08d3e" stroke-width="2.5"/>
-        <circle cx="824" cy="20" r="13" fill="#8c2f2b"/><circle cx="824" cy="20" r="13" fill="none" stroke="#b08d3e" stroke-width="2.5"/>
-        <rect x="20" y="8" width="800" height="24" rx="12" fill="url(#rod-grad)"/>
+      <svg class="scroll-rod rod-top" viewBox="0 0 900 48" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="34" y="14" width="832" height="20" rx="10" fill="url(#rod-grad)"/>
+        <rect x="34" y="17" width="832" height="4" rx="2" fill="#5a4a3c" opacity="0.5"/>
+        <use href="#finial"/>
+        <use href="#finial" transform="translate(900,0) scale(-1,1)"/>
       </svg>
       <div class="scroll-paper">
+        <div class="brocade brocade-top" aria-hidden="true"></div>
         <div id="story-flow" class="story-flow"></div>
         <!-- ink spirit thinking: an ensō draws and redraws itself -->
         <div id="thinking" class="thinking hidden" role="status" aria-label="the ink settles">
@@ -122,62 +137,68 @@
           </svg>
           <span>the ink settles…</span>
         </div>
+
+        <!-- draw contribution -->
+        <div class="brush-panel hidden" id="brush-panel">
+          <p id="drawing-prompt" class="contrib-prompt draw"></p>
+          <div class="canvas-wrap">
+            <svg class="frame-corner tl" viewBox="0 0 40 40" aria-hidden="true"><path d="M38,4 Q10,6 4,38" filter="url(#brush-rough)"/></svg>
+            <svg class="frame-corner br" viewBox="0 0 40 40" aria-hidden="true"><path d="M38,4 Q10,6 4,38" filter="url(#brush-rough)"/></svg>
+            <canvas id="draw-canvas"></canvas>
+          </div>
+          <div class="brush-tools">
+            <div class="seg" id="ink-picker">
+              <button data-ink="sumi" class="on"><span class="ink-dot dot-sumi"></span>Ink</button>
+              <button data-ink="vermillion"><span class="ink-dot dot-verm"></span>Vermillion</button>
+            </div>
+            <div class="seg" id="size-picker">
+              <button data-size="fine"><span class="size-dot dot-fine"></span>Fine</button>
+              <button data-size="bold" class="on"><span class="size-dot dot-bold"></span>Bold</button>
+            </div>
+            <button id="btn-undo" class="btn btn-ghost">Undo</button>
+            <button id="btn-clear" class="btn btn-ghost">Wash Away</button>
+            <button id="btn-submit" class="btn btn-primary">Offer to the Ink Spirit</button>
+          </div>
+        </div>
+
+        <!-- write contribution -->
+        <div class="write-panel hidden" id="write-panel">
+          <p id="write-prompt" class="contrib-prompt write"></p>
+          <div class="write-row">
+            <input id="write-input" maxlength="120" placeholder="a few words…" autocomplete="off">
+            <button id="btn-submit-write" class="btn btn-primary">Speak the Words</button>
+          </div>
+        </div>
+
+        <div id="ending-panel" class="ending-panel hidden">
+          <!-- hanko seal stamps down -->
+          <svg class="hanko" viewBox="0 0 100 100" aria-hidden="true">
+            <g filter="url(#brush-rough)">
+              <rect x="10" y="10" width="80" height="80" rx="10" class="hanko-bg"/>
+              <text x="50" y="66" text-anchor="middle" class="hanko-char">終</text>
+            </g>
+          </svg>
+          <p>The scroll is complete.</p>
+          <div class="brush-tools">
+            <button id="btn-save-scroll" class="btn btn-primary">Keep This Scroll</button>
+            <button id="btn-download-pdf" class="btn">Download PDF</button>
+            <button id="btn-back-lobby" class="btn btn-ghost">Return</button>
+          </div>
+        </div>
+
+        <div class="brocade brocade-bottom" aria-hidden="true"></div>
       </div>
-      <svg class="scroll-rod rod-bottom" viewBox="0 0 840 40" preserveAspectRatio="none" aria-hidden="true">
-        <circle cx="16" cy="20" r="13" fill="#8c2f2b"/><circle cx="16" cy="20" r="13" fill="none" stroke="#b08d3e" stroke-width="2.5"/>
-        <circle cx="824" cy="20" r="13" fill="#8c2f2b"/><circle cx="824" cy="20" r="13" fill="none" stroke="#b08d3e" stroke-width="2.5"/>
-        <rect x="20" y="8" width="800" height="24" rx="12" fill="url(#rod-grad)"/>
+      <svg class="scroll-rod rod-bottom" viewBox="0 0 900 48" preserveAspectRatio="none" aria-hidden="true">
+        <rect x="34" y="14" width="832" height="20" rx="10" fill="url(#rod-grad)"/>
+        <rect x="34" y="17" width="832" height="4" rx="2" fill="#5a4a3c" opacity="0.5"/>
+        <use href="#finial"/>
+        <use href="#finial" transform="translate(900,0) scale(-1,1)"/>
       </svg>
     </div>
   </div>
 
-  <!-- draw contribution -->
-  <div class="brush-panel hidden" id="brush-panel">
-    <p id="drawing-prompt" class="contrib-prompt draw"></p>
-    <div class="canvas-wrap">
-      <svg class="frame-corner tl" viewBox="0 0 40 40" aria-hidden="true"><path d="M38,4 Q10,6 4,38" filter="url(#brush-rough)"/></svg>
-      <svg class="frame-corner br" viewBox="0 0 40 40" aria-hidden="true"><path d="M38,4 Q10,6 4,38" filter="url(#brush-rough)"/></svg>
-      <canvas id="draw-canvas"></canvas>
-    </div>
-    <div class="brush-tools">
-      <div class="seg" id="ink-picker">
-        <button data-ink="sumi" class="on"><span class="ink-dot dot-sumi"></span>Ink</button>
-        <button data-ink="vermillion"><span class="ink-dot dot-verm"></span>Vermillion</button>
-      </div>
-      <div class="seg" id="size-picker">
-        <button data-size="fine"><span class="size-dot dot-fine"></span>Fine</button>
-        <button data-size="bold" class="on"><span class="size-dot dot-bold"></span>Bold</button>
-      </div>
-      <button id="btn-undo" class="btn btn-ghost">Undo</button>
-      <button id="btn-clear" class="btn btn-ghost">Wash Away</button>
-      <button id="btn-submit" class="btn btn-primary">Offer to the Ink Spirit</button>
-    </div>
-  </div>
 
-  <!-- write contribution -->
-  <div class="write-panel hidden" id="write-panel">
-    <p id="write-prompt" class="contrib-prompt write"></p>
-    <div class="write-row">
-      <input id="write-input" maxlength="120" placeholder="a few words…" autocomplete="off">
-      <button id="btn-submit-write" class="btn btn-primary">Speak the Words</button>
-    </div>
-  </div>
 
-  <div id="ending-panel" class="ending-panel hidden">
-    <!-- hanko seal stamps down -->
-    <svg class="hanko" viewBox="0 0 100 100" aria-hidden="true">
-      <g filter="url(#brush-rough)">
-        <rect x="10" y="10" width="80" height="80" rx="10" class="hanko-bg"/>
-        <text x="50" y="66" text-anchor="middle" class="hanko-char">終</text>
-      </g>
-    </svg>
-    <p>The scroll is complete.</p>
-    <div class="brush-tools">
-      <button id="btn-save-scroll" class="btn btn-primary">Keep This Scroll</button>
-      <button id="btn-download-pdf" class="btn">Download PDF</button>
-      <button id="btn-back-lobby" class="btn btn-ghost">Return</button>
-    </div>
-  </div>
 </section>
 
 <!-- ══════════ ARCHIVE ══════════ -->

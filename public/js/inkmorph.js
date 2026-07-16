@@ -42,6 +42,7 @@ export function sanitizeSvg(src) {
   svg.setAttribute("viewBox", vb && VIEWBOX_RE.test(vb) ? vb : "0 0 200 120");
   svg.setAttribute("class", "morph-dst");
 
+  const SAFE_STROKES = new Set(["#1c1a17", "#c73e3a"]);
   let kept = 0;
   for (const p of srcSvg.querySelectorAll("path")) {
     const d = p.getAttribute("d");
@@ -50,9 +51,12 @@ export function sanitizeSvg(src) {
     np.setAttribute("d", d);
     const sw = parseFloat(p.getAttribute("stroke-width"));
     np.setAttribute("stroke-width", Number.isFinite(sw) ? Math.min(Math.max(sw, 1.5), 7) : 3.5);
+    const stroke = (p.getAttribute("stroke") || "").toLowerCase().trim();
+    if (SAFE_STROKES.has(stroke)) np.setAttribute("stroke", stroke);
     svg.appendChild(np);
-    if (++kept >= 16) break;
+    if (++kept >= 20) break;
   }
+  if (!kept) console.warn("inkmorph: model svg had no usable paths");
   return kept ? svg : null;
 }
 

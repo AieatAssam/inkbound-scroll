@@ -196,4 +196,13 @@ async def ws_endpoint(ws: WebSocket):
                 rooms.pop(room.code, None)
 
 
+@app.middleware("http")
+async def no_cache_static(request, call_next):
+    response = await call_next(request)
+    # dev-friendly: browsers must revalidate js/css so fixes actually ship
+    if request.url.path.endswith((".js", ".css", ".html")) or request.url.path == "/":
+        response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 app.mount("/", StaticFiles(directory=str(PUBLIC), html=True), name="static")
