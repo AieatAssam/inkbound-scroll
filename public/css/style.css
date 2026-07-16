@@ -427,3 +427,13 @@ body {
   .game-header { padding: var(--space-1) var(--space-2); }
   .scroll-area { padding: var(--space-2); }
 }
+
+/* while the spirit paints the refined version */
+.morph-wrap.awaiting::after {
+  content: "the spirit takes up the brush…";
+  position: absolute; inset: auto 0 8px 0; text-align: center;
+  font-family: var(--hand); font-size: 1rem; color: var(--sumi-soft);
+  animation: paint-pulse 1.6s ease-in-out infinite;
+}
+@keyframes paint-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .morph-wrap.awaiting::after { animation: none; } }

@@ -138,6 +138,8 @@ function handle(msg) {
       });
       if (msg.entry.kind === "draw" && !msg.entry.svg) {
         // hold the narration until the spirit's art arrives and the morph plays
+        flow.querySelector(`.morph-wrap[data-idx="${history.length - 1}"]`)
+          ?.classList.add("awaiting");
         holdReveal(history.length - 1, proceed);
       } else {
         proceed();
@@ -148,6 +150,7 @@ function handle(msg) {
     case "morph_svg": {
       if (history[msg.index]) history[msg.index].svg = msg.svg;
       const wrap = flow.querySelector(`.morph-wrap[data-idx="${msg.index}"]`);
+      wrap?.classList.remove("awaiting");
       let morphed = false;
       if (msg.svg && wrap && !wrap.querySelector("svg.morph-dst")) {
         const svg = sanitizeSvg(msg.svg);
@@ -187,7 +190,7 @@ function holdReveal(idx, proceed) {
   pendingReveal = {
     idx,
     proceed,
-    timer: setTimeout(() => releaseReveal(0), 8000), // failsafe: never stall the story
+    timer: setTimeout(() => releaseReveal(0), 12000), // failsafe: never stall the story
   };
 }
 

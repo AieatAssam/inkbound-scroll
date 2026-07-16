@@ -168,10 +168,6 @@ async def ws_endpoint(ws: WebSocket):
                 room.busy = True
                 await room.broadcast({"type": "thinking", "what": "turn"})
                 svg_task = None
-                if kind == "draw":
-                    # start the art in parallel with the story turn
-                    svg_task = asyncio.create_task(
-                        story.generate_svg("", contribution["image"]))
                 try:
                     # nudge a "write" turn if the last two requests were drawings
                     want_write = (len(room.request_kinds) >= 2
@@ -202,7 +198,11 @@ async def ws_endpoint(ws: WebSocket):
                         "is_ending": room.ended,
                         "entry": entry,
                     })
-                    if svg_task is not None:
+                    if kind == "draw":
+                        # art needs the story's recognition so chip and drawing agree;
+                        # the client holds narration until it arrives (8s failsafe)
+                        svg_task = asyncio.create_task(story.generate_svg(
+                            result["recognition"], contribution["image"]))
                         asyncio.create_task(finish_svg(
                             room, len(room.history) - 1, svg_task))
                 except story.StoryError as e:

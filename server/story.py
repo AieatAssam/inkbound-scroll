@@ -15,7 +15,7 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 MODEL = os.environ.get("OPENROUTER_MODEL", "google/gemini-2.5-flash")
 # dedicated art model — Claude models are markedly better at drawing with SVG
 # paths than flash-tier vision models (~$0.003 per drawing at haiku pricing)
-SVG_MODEL = os.environ.get("OPENROUTER_SVG_MODEL", "anthropic/claude-haiku-4.5")
+SVG_MODEL = os.environ.get("OPENROUTER_SVG_MODEL", "anthropic/claude-sonnet-4.5")
 API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 MAX_ATTEMPTS = 3
 
@@ -344,26 +344,31 @@ async def resolve_turn(story_state: dict, turn: int, total_turns: int,
 
 
 # ── dedicated line-art generation ──
-SVG_SYSTEM = """You are a master sumi-e ink painter who draws with SVG paths. You redraw a player's rough sketch as an elegant minimal brush painting.
+SVG_SYSTEM = """You are a master Japanese ink illustrator (sumi-e and woodblock tradition) who draws with SVG paths. You redraw a player's rough sketch as a refined ink illustration.
 
-Technique rules (strict):
+THE ONE RULE THAT MATTERS MOST: the drawing must be INSTANTLY recognizable as the named subject. A stranger glancing at it for one second should name it correctly. Silhouette first, details second. If in doubt, draw the classic, iconic form of the subject.
+
+Craft rules:
 - Output ONLY an <svg> element. No markdown, no commentary, no XML prolog.
-- viewBox="0 0 200 120". The subject fills about 70% of the frame, centered.
-- 10 to 20 <path> elements. fill="none", stroke-linecap="round" on every path.
-- Draw with FLOWING CURVES: cubic (C/S) and quadratic (Q/T) commands. Never
-  outline a shape as a straight-edged polygon; use L only for deliberate
-  straight details (a staff, a roof edge).
-- Vary stroke-width expressively between 1.5 and 6: thick confident strokes
-  for the body and silhouette, delicate thin strokes for whiskers, feathers,
-  grass, rain.
-- stroke="#1c1a17" (sumi ink) for most paths. One or two accent paths may use
-  stroke="#c73e3a" (vermillion): an eye, a blossom, a sun, a ribbon.
-- Suggest, don't trace: a few perfect strokes beat many timid ones. Leave
-  breathing room. Add one or two small environmental grace notes (a grass
-  tuft, a drifting petal, motion lines) when they serve the composition.
+- viewBox="0 0 200 120". Subject fills ~70% of the frame, centered, grounded.
+- 8 to 14 <path> elements. fill="none", stroke-linecap="round" on every path.
+- Work like a brush master: FEW, BOLD, decisive strokes. Fewer paths, drawn
+  perfectly, beat many fiddly ones — and they let the ink dry faster.
+- Confident brush strokes: smooth C/Q curves for living, organic forms; clean
+  straight lines are RIGHT for man-made things (books, houses, torii gates,
+  swords, lanterns) — crisp geometry reads as craftsmanship, not laziness.
+- Vary stroke-width 1.5 to 6: thick strokes for silhouette and structure,
+  thin strokes for texture, whiskers, page lines, rain.
+- stroke="#1c1a17" (sumi) for most paths; one or two accent paths may use
+  stroke="#c73e3a" (vermillion): an eye, a blossom, a sun, a ribbon, a seal.
+- Japanese sensibility: asymmetry, breathing room, one or two grace notes
+  (a grass tuft, a drifting petal, a moon) — never clutter.
 
-Example of the expected quality — "a little fox, sitting":
-<svg viewBox="0 0 200 120"><path d="M78 96 C70 78 74 58 92 50 C96 38 102 32 108 30 C110 24 116 22 118 28 C124 26 128 30 126 36 C138 44 142 62 136 78 C132 90 122 98 106 99 C96 100 84 100 78 96" stroke="#1c1a17" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M106 30 C104 20 108 12 114 10 C116 18 114 24 112 28" stroke="#1c1a17" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M122 32 C126 24 132 20 138 22 C136 30 130 34 126 36" stroke="#1c1a17" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M136 76 C148 74 158 80 160 92 C154 98 142 98 134 92" stroke="#1c1a17" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M112 44 C113 46 113 48 112 50" stroke="#1c1a17" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M124 44 C125 46 125 48 124 50" stroke="#c73e3a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M116 56 Q118 60 122 58" stroke="#1c1a17" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M60 100 Q64 90 62 84 M68 101 Q72 92 71 86" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M44 60 Q50 56 54 60" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>"""
+Example 1 — "a little fox, sitting" (organic, curves):
+<svg viewBox="0 0 200 120"><path d="M78 96 C70 78 74 58 92 50 C96 38 102 32 108 30 C110 24 116 22 118 28 C124 26 128 30 126 36 C138 44 142 62 136 78 C132 90 122 98 106 99 C96 100 84 100 78 96" stroke="#1c1a17" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M106 30 C104 20 108 12 114 10 C116 18 114 24 112 28" stroke="#1c1a17" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M122 32 C126 24 132 20 138 22 C136 30 130 34 126 36" stroke="#1c1a17" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M136 76 C148 74 158 80 160 92 C154 98 142 98 134 92" stroke="#1c1a17" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M112 44 C113 46 113 48 112 50" stroke="#1c1a17" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M124 44 C125 46 125 48 124 50" stroke="#c73e3a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M116 56 Q118 60 122 58" stroke="#1c1a17" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M60 100 Q64 90 62 84 M68 101 Q72 92 71 86" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>
+
+Example 2 — "an open book" (man-made, clean geometry + soft page curves):
+<svg viewBox="0 0 200 120"><path d="M100 34 C86 26 62 24 42 30 L42 90 C62 84 86 86 100 94" stroke="#1c1a17" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M100 34 C114 26 138 24 158 30 L158 90 C138 84 114 86 100 94" stroke="#1c1a17" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M100 34 L100 94" stroke="#1c1a17" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M52 42 C66 38 82 39 94 44" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M52 54 C66 50 82 51 94 56" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M52 66 C66 62 82 63 94 68" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M106 44 C118 39 134 38 148 42" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M106 56 C118 51 134 50 148 54" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M106 68 C118 63 134 62 148 66" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M112 34 L112 60 L118 54 L124 60 L124 36" stroke="#c73e3a" stroke-width="2.5" fill="none" stroke-linecap="round"/><path d="M36 98 Q42 94 48 97 M152 98 Q158 94 164 97" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>"""
 
 _SVG_RE = re.compile(r"<svg.*?</svg>", re.DOTALL | re.IGNORECASE)
 
@@ -373,14 +378,11 @@ async def generate_svg(recognition: str, image_data_url: str | None) -> str:
     if not API_KEY:
         return ""
     user_content: list | str
-    if recognition:
-        text = (f"The players drew: \"{recognition}\". "
-                f"Redraw it as an elegant sumi-e line-art SVG, keeping the spirit and "
-                f"rough pose of their sketch{' (attached)' if image_data_url else ''}.")
-    else:
-        text = ("Interpret the players' rough sketch (attached) yourself — choose the "
-                "most charming, story-worthy reading of it — and redraw it as an "
-                "elegant sumi-e line-art SVG, keeping its spirit and rough pose.")
+    subject = recognition or "the subject of the players' sketch"
+    text = (f"Subject: {subject}\n"
+            f"Their rough sketch is attached. Redraw THIS SUBJECT as a refined ink "
+            f"illustration — instantly recognizable as {subject}, keeping the rough "
+            f"pose and placement of their sketch where it helps.")
     if image_data_url:
         user_content = [
             {"type": "image_url", "image_url": {"url": image_data_url}},
@@ -394,7 +396,7 @@ async def generate_svg(recognition: str, image_data_url: str | None) -> str:
             {"role": "system", "content": SVG_SYSTEM},
             {"role": "user", "content": user_content},
         ],
-        "max_tokens": 3000,
+        "max_tokens": 1600,
     }
     for _ in range(2):
         try:

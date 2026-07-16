@@ -43,7 +43,7 @@ join with the room code.
 |---|---|---|
 | `OPENROUTER_API_KEY` | — | required |
 | `OPENROUTER_MODEL` | `google/gemini-2.5-flash` | any vision-capable OpenRouter model |
-| `OPENROUTER_SVG_MODEL` | `anthropic/claude-haiku-4.5` | line-art model; upgrade to `anthropic/claude-sonnet-4.5` for the best drawings |
+| `OPENROUTER_SVG_MODEL` | `anthropic/claude-sonnet-4.5` | line-art model; `anthropic/claude-haiku-4.5` is the faster budget option |
 
 ## Choosing a model
 
@@ -61,10 +61,13 @@ Requests use strict `response_format: json_schema` with up to 3 retries and a
 `json_object` fallback for providers that reject strict schemas.
 
 Line-art generation uses a **separate art model** (`OPENROUTER_SVG_MODEL`,
-default `anthropic/claude-haiku-4.5`, ~$0.003/drawing) — Claude models draw
-far better SVG than flash-tier vision models. The art is generated in the
-background after each turn and morphs in when ready, so narration is never
-delayed.
+default `anthropic/claude-sonnet-4.5`, ~$0.01/drawing) prompted for
+silhouette-first recognizability in the sumi-e/woodblock tradition. It runs
+right after each turn with the story's recognition (so chip and art always
+agree); the client holds narration until the morph plays (12s failsafe),
+showing "the spirit takes up the brush…" meanwhile. Budget alternative:
+`anthropic/claude-haiku-4.5` (faster, ~$0.003, great on simple/geometric
+subjects, weaker on complex creatures).
 
 ## Layout
 

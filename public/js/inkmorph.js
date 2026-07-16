@@ -54,7 +54,7 @@ export function sanitizeSvg(src) {
     const stroke = (p.getAttribute("stroke") || "").toLowerCase().trim();
     if (SAFE_STROKES.has(stroke)) np.setAttribute("stroke", stroke);
     svg.appendChild(np);
-    if (++kept >= 20) break;
+    if (++kept >= 26) break;
   }
   if (!kept) console.warn("inkmorph: model svg had no usable paths");
   return kept ? svg : null;
