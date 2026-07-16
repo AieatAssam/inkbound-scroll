@@ -13,6 +13,9 @@ OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions"
 #   budget  google/gemini-2.5-flash-lite
 #   premium anthropic/claude-sonnet-4.5
 MODEL = os.environ.get("OPENROUTER_MODEL", "google/gemini-2.5-flash")
+# dedicated art model — Claude models are markedly better at drawing with SVG
+# paths than flash-tier vision models (~$0.003 per drawing at haiku pricing)
+SVG_MODEL = os.environ.get("OPENROUTER_SVG_MODEL", "anthropic/claude-haiku-4.5")
 API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 MAX_ATTEMPTS = 3
 
@@ -88,7 +91,6 @@ START_SCHEMA_HINT = """{
 
 TURN_SCHEMA_HINT = """{
   "recognition": "string — for a drawing: what it appears to be, one short phrase; for writing: a short poetic echo of their words",
-  "svg": "string — see the svg rules in the instructions",
   "paragraphs": ["2-3 paragraphs weaving the contribution into the story"],
   "request": {"kind": "draw or write", "prompt": "string"} — or null if the story ends now,
   "is_ending": false,
@@ -149,13 +151,12 @@ TURN_SCHEMA = {
         "type": "object",
         "properties": {
             "recognition": {"type": "string"},
-            "svg": {"type": "string"},
             "paragraphs": {"type": "array", "items": {"type": "string"}},
             "request": _REQUEST_SCHEMA,
             "is_ending": {"type": "boolean"},
             "story_state": _STORY_STATE_SCHEMA,
         },
-        "required": ["recognition", "svg", "paragraphs", "request", "is_ending", "story_state"],
+        "required": ["recognition", "paragraphs", "request", "is_ending", "story_state"],
         "additionalProperties": False,
     },
 }
@@ -323,25 +324,12 @@ async def resolve_turn(story_state: dict, turn: int, total_turns: int,
             {"type": "image_url", "image_url": {"url": contribution["image"]}},
             {"type": "text",
              "text": "The players have DRAWN something (image attached). "
-                     "Recognize it generously.\n"
-                     "Also produce \"svg\": a refined sumi-e line-art SVG of what you "
-                     "recognized — as if a master calligrapher redrew their sketch. "
-                     "It MUST be raw SVG XML markup, a single string starting with <svg and "
-                     "ending with </svg> (NOT a JSON object). Rules: "
-                     "viewBox=\"0 0 200 120\"; ONLY <path> elements (8 to 16 of them); "
-                     "each path fill=\"none\" stroke-linecap=\"round\" with stroke-width "
-                     "between 2 and 6; stroke=\"#1c1a17\" for most paths, and you may use "
-                     "stroke=\"#c73e3a\" (vermillion) on one or two accent paths (an eye, a "
-                     "blossom, a sun). Make it BEAUTIFUL: elegant flowing curves with "
-                     "expressive detail — face, texture strokes, motion lines — a small "
-                     "masterpiece of minimal brush art, not a crude outline. No text, no "
-                     "script, no images, no other elements.\n\n" + base_text},
+                     "Recognize it generously.\n\n" + base_text},
         ]
     else:
         text = contribution.get("text", "").strip()[:300]
         content = (
-            f"The players have WRITTEN these words: \"{text}\"\n"
-            f"Set \"svg\" to an empty string for written contributions.\n\n" + base_text
+            f"The players have WRITTEN these words: \"{text}\"\n\n" + base_text
         )
 
     result = await _chat([
@@ -353,3 +341,68 @@ async def resolve_turn(story_state: dict, turn: int, total_turns: int,
             raise StoryError(f"missing key in turn response: {key}")
     _validate_request(result)
     return result
+
+
+# ── dedicated line-art generation ──
+SVG_SYSTEM = """You are a master sumi-e ink painter who draws with SVG paths. You redraw a player's rough sketch as an elegant minimal brush painting.
+
+Technique rules (strict):
+- Output ONLY an <svg> element. No markdown, no commentary, no XML prolog.
+- viewBox="0 0 200 120". The subject fills about 70% of the frame, centered.
+- 10 to 20 <path> elements. fill="none", stroke-linecap="round" on every path.
+- Draw with FLOWING CURVES: cubic (C/S) and quadratic (Q/T) commands. Never
+  outline a shape as a straight-edged polygon; use L only for deliberate
+  straight details (a staff, a roof edge).
+- Vary stroke-width expressively between 1.5 and 6: thick confident strokes
+  for the body and silhouette, delicate thin strokes for whiskers, feathers,
+  grass, rain.
+- stroke="#1c1a17" (sumi ink) for most paths. One or two accent paths may use
+  stroke="#c73e3a" (vermillion): an eye, a blossom, a sun, a ribbon.
+- Suggest, don't trace: a few perfect strokes beat many timid ones. Leave
+  breathing room. Add one or two small environmental grace notes (a grass
+  tuft, a drifting petal, motion lines) when they serve the composition.
+
+Example of the expected quality — "a little fox, sitting":
+<svg viewBox="0 0 200 120"><path d="M78 96 C70 78 74 58 92 50 C96 38 102 32 108 30 C110 24 116 22 118 28 C124 26 128 30 126 36 C138 44 142 62 136 78 C132 90 122 98 106 99 C96 100 84 100 78 96" stroke="#1c1a17" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M106 30 C104 20 108 12 114 10 C116 18 114 24 112 28" stroke="#1c1a17" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M122 32 C126 24 132 20 138 22 C136 30 130 34 126 36" stroke="#1c1a17" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M136 76 C148 74 158 80 160 92 C154 98 142 98 134 92" stroke="#1c1a17" stroke-width="4.5" fill="none" stroke-linecap="round"/><path d="M112 44 C113 46 113 48 112 50" stroke="#1c1a17" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M124 44 C125 46 125 48 124 50" stroke="#c73e3a" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M116 56 Q118 60 122 58" stroke="#1c1a17" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M60 100 Q64 90 62 84 M68 101 Q72 92 71 86" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/><path d="M44 60 Q50 56 54 60" stroke="#1c1a17" stroke-width="1.5" fill="none" stroke-linecap="round"/></svg>"""
+
+_SVG_RE = re.compile(r"<svg.*?</svg>", re.DOTALL | re.IGNORECASE)
+
+
+async def generate_svg(recognition: str, image_data_url: str | None) -> str:
+    """Ask the art model to redraw the sketch as refined line art. Returns '' on failure."""
+    if not API_KEY:
+        return ""
+    user_content: list | str
+    text = (f"The players drew: \"{recognition}\". "
+            f"Redraw it as an elegant sumi-e line-art SVG, keeping the spirit and "
+            f"rough pose of their sketch{' (attached)' if image_data_url else ''}.")
+    if image_data_url:
+        user_content = [
+            {"type": "image_url", "image_url": {"url": image_data_url}},
+            {"type": "text", "text": text},
+        ]
+    else:
+        user_content = text
+    payload = {
+        "model": SVG_MODEL,
+        "messages": [
+            {"role": "system", "content": SVG_SYSTEM},
+            {"role": "user", "content": user_content},
+        ],
+        "max_tokens": 3000,
+    }
+    for _ in range(2):
+        try:
+            r = await _post(payload)
+        except httpx.HTTPError:
+            continue
+        if r.status_code != 200:
+            continue
+        try:
+            content = r.json()["choices"][0]["message"].get("content") or ""
+        except (KeyError, IndexError, ValueError):
+            continue
+        m = _SVG_RE.search(content)
+        if m:
+            return m.group(0)
+    return ""

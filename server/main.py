@@ -1,5 +1,6 @@
 """Inkbound Scroll — FastAPI server: static frontend + websocket rooms + story engine."""
 
+import asyncio
 import json
 import random
 import string
@@ -70,6 +71,19 @@ def clean_config(raw: dict) -> dict:
 
 async def send(ws: WebSocket, msg: dict):
     await ws.send_text(json.dumps(msg))
+
+
+async def deliver_svg(room: "Room", index: int, recognition: str, image: str):
+    """Generate refined line art in the background and push it when ready."""
+    try:
+        svg = await story.generate_svg(recognition, image)
+    except Exception:
+        svg = ""
+    if not svg:
+        return
+    if 0 <= index < len(room.history):
+        room.history[index]["svg"] = svg
+    await room.broadcast({"type": "morph_svg", "index": index, "svg": svg})
 
 
 @app.websocket("/ws")
@@ -169,7 +183,7 @@ async def ws_endpoint(ws: WebSocket):
                              "kind": kind}
                     if kind == "draw":
                         entry["drawing"] = contribution["image"]
-                        entry["svg"] = result.get("svg") or ""
+                        entry["svg"] = ""
                     else:
                         entry["text"] = contribution["text"].strip()[:300]
                     room.history.append(entry)
@@ -181,6 +195,10 @@ async def ws_endpoint(ws: WebSocket):
                         "is_ending": room.ended,
                         "entry": entry,
                     })
+                    if kind == "draw":
+                        asyncio.create_task(deliver_svg(
+                            room, len(room.history) - 1,
+                            result["recognition"], contribution["image"]))
                 except story.StoryError as e:
                     await room.broadcast({"type": "error", "message": str(e)})
                 except Exception as e:  # never let a turn kill the socket loop

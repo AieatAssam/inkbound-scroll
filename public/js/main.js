@@ -137,6 +137,19 @@ function handle(msg) {
       });
       break;
 
+    case "morph_svg": {
+      if (history[msg.index]) history[msg.index].svg = msg.svg;
+      const wrap = flow.querySelector(`.morph-wrap[data-idx="${msg.index}"]`);
+      if (wrap && !wrap.querySelector("svg.morph-dst")) {
+        const svg = sanitizeSvg(msg.svg);
+        if (svg) {
+          wrap.appendChild(svg);
+          playMorph(wrap);
+        }
+      }
+      break;
+    }
+
     case "stroke":
       brush.drawStroke(msg.stroke);
       break;
@@ -201,6 +214,7 @@ function appendContribution(entry, instant = false) {
     }
     const wrap = document.createElement("div");
     wrap.className = "morph-wrap";
+    wrap.dataset.idx = history.indexOf(entry);
     const img = document.createElement("img");
     img.className = "morph-src";
     img.src = entry.drawing;
