@@ -169,6 +169,7 @@ async def ws_endpoint(ws: WebSocket):
                              "kind": kind}
                     if kind == "draw":
                         entry["drawing"] = contribution["image"]
+                        entry["svg"] = result.get("svg") or ""
                     else:
                         entry["text"] = contribution["text"].strip()[:300]
                     room.history.append(entry)

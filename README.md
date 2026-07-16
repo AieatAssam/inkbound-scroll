@@ -9,8 +9,10 @@ randomized story that adapts to the drawings.
 
 - **Dynamic story engine** — LLM generates a fresh story seed each scroll and
   rewrites its hidden "spine" every turn based on what players draw.
-- **Vision recognition** — drawings are sent as PNG to a vision model via
-  OpenRouter; no local classifier.
+- **Vision recognition + ink morph** — drawings are sent as PNG to a vision
+  model via OpenRouter. The model also returns a refined sumi-e line-art SVG of
+  what it recognized; the sketch dissolves while the spirit's version draws
+  itself in (SVG is sanitized to bare `<path>` geometry before touching the DOM).
 - **Draw and write turns** — the narrator alternates between asking players to
   draw with the brush and to write a few words (names, wishes, spell lines).
 - **Sumi-e brush** — stamp-based renderer with bristle grain, ink pooling,
@@ -40,7 +42,22 @@ join with the room code.
 | env var | default | notes |
 |---|---|---|
 | `OPENROUTER_API_KEY` | — | required |
-| `OPENROUTER_MODEL` | `google/gemini-2.5-flash-lite` | any vision-capable OpenRouter model |
+| `OPENROUTER_MODEL` | `google/gemini-2.5-flash` | any vision-capable OpenRouter model |
+
+## Choosing a model
+
+The model must support **image input** (drawings are recognized by vision, so
+text-only models like DeepSeek won't work) and ideally structured outputs.
+Prices per 1M tokens (in/out); a story turn is roughly 2-4k tokens total.
+
+| tier | model | price | why |
+|---|---|---|---|
+| **default** | `google/gemini-2.5-flash` | $0.30 / $2.50 | strong narrator, reliable vision + strict JSON, ~$0.005/turn |
+| budget | `google/gemini-2.5-flash-lite` | $0.10 / $0.40 | fine stories, noticeably plainer prose |
+| premium | `anthropic/claude-sonnet-4.5` | $3.00 / $15.00 | best prose and drawing interpretation |
+
+Requests use strict `response_format: json_schema` with up to 3 retries and a
+`json_object` fallback for providers that reject strict schemas.
 
 ## Layout
 

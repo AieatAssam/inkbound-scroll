@@ -1,6 +1,7 @@
 import { Brush } from "./brush.js";
 import { saveScroll, listScrolls, deleteScroll } from "./archive.js";
 import { scrollToPdf } from "./pdf.js";
+import { sanitizeSvg, playMorph } from "./inkmorph.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -192,13 +193,25 @@ function appendContribution(entry, instant = false) {
   } else if (entry.drawing) {
     const fig = document.createElement("figure");
     fig.className = "drawn-figure";
-    const chip = entry.recognition
-      ? `<span class="recognition-chip">the ink spirit sees: ${escapeHtml(entry.recognition)}</span><br>`
-      : "";
-    fig.innerHTML = `${chip}<img src="${entry.drawing}" alt="${escapeHtml(entry.recognition || "player drawing")}">`;
+    if (entry.recognition) {
+      const chip = document.createElement("span");
+      chip.className = "recognition-chip";
+      chip.textContent = `the ink spirit sees: ${entry.recognition}`;
+      fig.appendChild(chip);
+    }
+    const wrap = document.createElement("div");
+    wrap.className = "morph-wrap";
+    const img = document.createElement("img");
+    img.className = "morph-src";
+    img.src = entry.drawing;
+    img.alt = entry.recognition || "player drawing";
+    wrap.appendChild(img);
+    const svg = sanitizeSvg(entry.svg);
+    if (svg) wrap.appendChild(svg);
+    fig.appendChild(wrap);
     flow.appendChild(fig);
+    playMorph(wrap, { instant });
   }
-  void instant;
   scrollDown();
 }
 

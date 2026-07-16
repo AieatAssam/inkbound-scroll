@@ -11,6 +11,7 @@
   --border: rgba(28, 26, 23, 0.14);
   --serif: "Noto Serif JP", serif;
   --sans: "Noto Sans JP", sans-serif;
+  --hand: "Klee One", "Noto Serif JP", cursive;
   --space-1: 8px; --space-2: 16px; --space-3: 24px;
   --space-4: 40px; --space-5: 64px; --space-6: 96px;
 }
@@ -121,6 +122,21 @@ body {
 .seg button.on.ink-verm, .seg button.ink-verm.on {
   background: var(--vermillion); border-color: var(--vermillion);
 }
+.ink-dot, .size-dot {
+  display: inline-block; border-radius: 50%; margin-right: 7px;
+  vertical-align: middle; position: relative; top: -1px;
+}
+.ink-dot { width: 11px; height: 11px; }
+.dot-sumi { background: var(--sumi); box-shadow: 0 0 0 1.5px rgba(255,255,255,0.5) inset; }
+.dot-verm { background: var(--vermillion); }
+.seg button.on .dot-sumi { background: var(--washi); }
+.size-dot { background: currentColor; }
+.dot-fine { width: 5px; height: 5px; }
+.dot-bold { width: 12px; height: 12px; }
+#ink-picker button[data-ink="vermillion"].on {
+  background: var(--vermillion); border-color: var(--vermillion); color: var(--washi);
+}
+#ink-picker button[data-ink="vermillion"].on .dot-verm { background: var(--washi); }
 
 .lobby-actions { display: flex; flex-direction: column; gap: var(--space-2); align-items: center; }
 .join-row { display: flex; gap: var(--space-1); }
@@ -164,13 +180,51 @@ body {
 .room-info b { color: var(--vermillion); letter-spacing: 0.15em; }
 
 .scroll-area {
-  flex: 1; overflow-y: auto; padding: var(--space-4);
+  flex: 1; overflow-y: auto; padding: var(--space-3) var(--space-4) var(--space-4);
   display: flex; flex-direction: column; align-items: center;
 }
-.story-flow { max-width: 680px; width: 100%; }
+
+/* ── the emakimono scroll itself ── */
+.scroll-stage {
+  width: min(760px, 96%);
+  display: flex; flex-direction: column; align-items: stretch;
+}
+.scroll-rod {
+  width: 100%; height: 34px; display: block; flex: none;
+  filter: drop-shadow(0 3px 5px rgba(28, 26, 23, 0.35));
+  z-index: 2;
+}
+.rod-top { margin-bottom: -6px; }
+.rod-bottom { margin-top: -6px; animation: rod-settle 0.7s cubic-bezier(0.34, 1.4, 0.64, 1); }
+@keyframes rod-settle {
+  from { transform: translateY(-10px); }
+  to { transform: translateY(0); }
+}
+.scroll-paper {
+  margin: 0 22px;             /* paper narrower than the rod — knobs stick out */
+  padding: var(--space-4) var(--space-4) var(--space-3);
+  background:
+    linear-gradient(90deg, rgba(28,26,23,0.06), transparent 3%, transparent 97%, rgba(28,26,23,0.06)),
+    linear-gradient(180deg, rgba(28,26,23,0.10), rgba(28,26,23,0) 26px),
+    linear-gradient(0deg, rgba(28,26,23,0.10), rgba(28,26,23,0) 26px),
+    radial-gradient(ellipse at 30% 20%, rgba(176,141,62,0.05), transparent 60%),
+    #faf6ec;
+  background-blend-mode: multiply, multiply, multiply, normal, normal;
+  box-shadow:
+    0 10px 34px rgba(28, 26, 23, 0.14),
+    inset 0 0 60px rgba(176, 141, 62, 0.07);
+  position: relative;
+}
+/* fibrous paper grain overlay */
+.scroll-paper::after {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.4' numOctaves='2' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.10 0 0 0 0 0.08 0 0 0 0.035 0'/%3E%3C/filter%3E%3Crect width='300' height='300' filter='url(%23p)'/%3E%3C/svg%3E");
+}
+.story-flow { max-width: 640px; width: 100%; margin: 0 auto; }
 
 .story-flow p.story-p {
-  font-family: var(--serif); font-size: 1.12rem;
+  font-family: var(--hand); font-size: 1.18rem; line-height: 1.95;
+  font-weight: 400; letter-spacing: 0.01em;
   margin-bottom: var(--space-3);
   opacity: 0; transform: translateY(8px); filter: blur(3px);
   animation: ink-settle 1.1s ease forwards;
@@ -185,11 +239,29 @@ body {
 .story-flow .drawn-figure {
   margin: var(--space-3) auto; text-align: center;
 }
-.story-flow .drawn-figure img {
-  max-width: 320px; width: 100%; border: 1px solid var(--border);
-  border-radius: 4px; background: rgba(255,255,255,0.55);
-  box-shadow: 0 2px 12px rgba(28,26,23,0.08);
+.morph-wrap {
+  position: relative; max-width: 340px; width: 100%; margin: 0 auto;
+  aspect-ratio: 2 / 1;
+  border: 1px solid var(--border); border-radius: 4px;
+  background: rgba(255, 255, 255, 0.55);
+  box-shadow: 0 2px 12px rgba(28, 26, 23, 0.08);
+  overflow: hidden;
 }
+.morph-wrap img.morph-src {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  transition: opacity 2s ease, filter 2s ease;
+}
+.morph-wrap svg.morph-dst {
+  position: absolute; inset: 6%; width: 88%; height: 88%;
+}
+.morph-dst path {
+  fill: none; stroke: var(--sumi); stroke-linecap: round; stroke-linejoin: round;
+}
+/* while morphing: the sketch dissolves like ink in water */
+.morph-wrap.morphing img.morph-src { opacity: 0.14; filter: blur(2.5px) sepia(0.3); }
+/* after: original stays as a faint memory beneath the spirit's line art */
+.morph-wrap.morphed img.morph-src { opacity: 0.14; filter: blur(2.5px) sepia(0.3); transition: none; }
+.morph-wrap.morphed svg.morph-dst path { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
 .story-flow .drawn-figure figcaption {
   font-size: 0.85rem; color: var(--sumi-soft); margin-top: 6px; font-style: italic;
 }
@@ -250,7 +322,7 @@ body {
   background: color-mix(in srgb, var(--washi-deep) 60%, transparent);
 }
 .contrib-prompt {
-  font-family: var(--serif); font-size: 1.05rem; font-weight: 500;
+  font-family: var(--hand); font-size: 1.1rem; font-weight: 600;
   color: var(--sumi); text-align: center; max-width: 640px;
 }
 .contrib-prompt.draw::before { content: "筆 "; color: var(--vermillion); }
@@ -266,14 +338,14 @@ body {
 .write-row { display: flex; gap: var(--space-1); width: 100%; max-width: 560px; }
 .write-row input {
   flex: 1; background: rgba(255,255,255,0.6); border: 1px solid var(--border);
-  border-radius: 6px; padding: 12px 16px; font-family: var(--serif);
+  border-radius: 6px; padding: 12px 16px; font-family: var(--hand);
   font-size: 1.05rem; color: var(--sumi); outline: none;
 }
 .write-row input:focus { border-color: var(--vermillion); }
 
 .story-flow .written-figure {
   margin: var(--space-3) auto; text-align: center;
-  font-family: var(--serif); font-style: italic; font-size: 1.15rem;
+  font-family: var(--hand); font-size: 1.25rem; font-weight: 600;
   color: var(--vermillion);
 }
 .story-flow .written-figure::before { content: "「 "; }
@@ -337,6 +409,8 @@ body {
   }
   .mountains { animation: none; opacity: 1; }
   .thinking-enso path { animation: none; stroke-dashoffset: 0; }
+  .morph-wrap img.morph-src, .morph-wrap svg.morph-dst path { transition: none !important; }
+  .rod-bottom { animation: none; }
   .chapter-divider circle { animation: none; opacity: 1; }
 }
 

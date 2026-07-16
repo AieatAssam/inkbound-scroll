@@ -1,0 +1,91 @@
+// Sanitize LLM-generated SVG line art and morph a player drawing into it.
+// Security: the model's SVG is untrusted markup — we never inject it raw.
+// We parse it and rebuild a fresh <svg> keeping ONLY <path d="..."> geometry.
+
+const VIEWBOX_RE = /^[\d\s.+-]+$/;
+const PATH_D_RE = /^[MmLlHhVvCcSsQqTtAaZz\d\s,.eE+-]+$/;
+
+// some models return a JSON structure instead of markup — convert it first
+function jsonToMarkup(src) {
+  try {
+    const o = JSON.parse(src);
+    const els = o.elements || o.paths || [];
+    const paths = els
+      .filter((e) => (e.tag === "path" || e.d) && e.d)
+      .map((e) => `<path d="${String(e.d)}" stroke-width="${e["stroke-width"] || 3}"/>`)
+      .join("");
+    if (!paths) return null;
+    return `<svg viewBox="${o.viewBox || "0 0 200 120"}">${paths}</svg>`;
+  } catch {
+    return null;
+  }
+}
+
+export function sanitizeSvg(src) {
+  if (!src || typeof src !== "string") return null;
+  src = src.trim();
+  if (src.startsWith("{")) {
+    src = jsonToMarkup(src);
+    if (!src) return null;
+  }
+  let doc;
+  try {
+    doc = new DOMParser().parseFromString(src, "image/svg+xml");
+  } catch {
+    return null;
+  }
+  const srcSvg = doc.querySelector("svg");
+  if (!srcSvg || doc.querySelector("parsererror")) return null;
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const vb = srcSvg.getAttribute("viewBox");
+  svg.setAttribute("viewBox", vb && VIEWBOX_RE.test(vb) ? vb : "0 0 200 120");
+  svg.setAttribute("class", "morph-dst");
+
+  let kept = 0;
+  for (const p of srcSvg.querySelectorAll("path")) {
+    const d = p.getAttribute("d");
+    if (!d || !PATH_D_RE.test(d) || d.length > 4000) continue;
+    const np = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    np.setAttribute("d", d);
+    const sw = parseFloat(p.getAttribute("stroke-width"));
+    np.setAttribute("stroke-width", Number.isFinite(sw) ? Math.min(Math.max(sw, 1.5), 7) : 3.5);
+    svg.appendChild(np);
+    if (++kept >= 16) break;
+  }
+  return kept ? svg : null;
+}
+
+// Animate: player drawing dissolves while the spirit's line art draws itself.
+export function playMorph(wrap, { instant = false } = {}) {
+  const img = wrap.querySelector(".morph-src");
+  const svg = wrap.querySelector(".morph-dst");
+  if (!svg) return;
+  const paths = [...svg.querySelectorAll("path")];
+
+  if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    wrap.classList.add("morphed");
+    return;
+  }
+
+  // prepare stroke draw-in
+  paths.forEach((p) => {
+    const len = p.getTotalLength ? p.getTotalLength() : 300;
+    p.style.strokeDasharray = len;
+    p.style.strokeDashoffset = len;
+  });
+
+  const STAGGER = 260;
+  const DRAW = 900;
+
+  requestAnimationFrame(() => {
+    wrap.classList.add("morphing");           // img starts dissolving (css)
+    paths.forEach((p, i) => {
+      p.style.transition = `stroke-dashoffset ${DRAW}ms cubic-bezier(0.65,0,0.35,1) ${400 + i * STAGGER}ms`;
+      p.style.strokeDashoffset = 0;
+    });
+    const total = 400 + paths.length * STAGGER + DRAW;
+    setTimeout(() => wrap.classList.add("morphed"), total);
+    if (img) img.style.transitionDuration = `${Math.min(total, 2600)}ms`;
+  });
+}

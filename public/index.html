@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Inkbound Scroll</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500&family=Noto+Serif+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500&family=Noto+Serif+JP:wght@400;500;600;700&family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -100,15 +100,34 @@
   </header>
 
   <div class="scroll-area" id="scroll-area">
-    <div id="story-flow" class="story-flow"></div>
-
-    <!-- ink spirit thinking: an ensō draws and redraws itself -->
-    <div id="thinking" class="thinking hidden" role="status" aria-label="the ink settles">
-      <svg viewBox="0 0 60 60" class="thinking-enso" aria-hidden="true">
-        <path filter="url(#brush-rough)"
-          d="M30,8 C44,7 53,18 52,30 C51,44 40,53 28,52 C16,51 7,41 8,29 C9,18 17,10 27,8.5"/>
+    <div class="scroll-stage">
+      <svg class="scroll-rod rod-top" viewBox="0 0 840 40" preserveAspectRatio="none" aria-hidden="true">
+        <defs>
+          <linearGradient id="rod-grad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#4a3d33"/><stop offset="0.45" stop-color="#241d17"/>
+            <stop offset="0.55" stop-color="#1a140f"/><stop offset="1" stop-color="#3a2f26"/>
+          </linearGradient>
+        </defs>
+        <circle cx="16" cy="20" r="13" fill="#8c2f2b"/><circle cx="16" cy="20" r="13" fill="none" stroke="#b08d3e" stroke-width="2.5"/>
+        <circle cx="824" cy="20" r="13" fill="#8c2f2b"/><circle cx="824" cy="20" r="13" fill="none" stroke="#b08d3e" stroke-width="2.5"/>
+        <rect x="20" y="8" width="800" height="24" rx="12" fill="url(#rod-grad)"/>
       </svg>
-      <span>the ink settles…</span>
+      <div class="scroll-paper">
+        <div id="story-flow" class="story-flow"></div>
+        <!-- ink spirit thinking: an ensō draws and redraws itself -->
+        <div id="thinking" class="thinking hidden" role="status" aria-label="the ink settles">
+          <svg viewBox="0 0 60 60" class="thinking-enso" aria-hidden="true">
+            <path filter="url(#brush-rough)"
+              d="M30,8 C44,7 53,18 52,30 C51,44 40,53 28,52 C16,51 7,41 8,29 C9,18 17,10 27,8.5"/>
+          </svg>
+          <span>the ink settles…</span>
+        </div>
+      </div>
+      <svg class="scroll-rod rod-bottom" viewBox="0 0 840 40" preserveAspectRatio="none" aria-hidden="true">
+        <circle cx="16" cy="20" r="13" fill="#8c2f2b"/><circle cx="16" cy="20" r="13" fill="none" stroke="#b08d3e" stroke-width="2.5"/>
+        <circle cx="824" cy="20" r="13" fill="#8c2f2b"/><circle cx="824" cy="20" r="13" fill="none" stroke="#b08d3e" stroke-width="2.5"/>
+        <rect x="20" y="8" width="800" height="24" rx="12" fill="url(#rod-grad)"/>
+      </svg>
     </div>
   </div>
 
@@ -122,12 +141,12 @@
     </div>
     <div class="brush-tools">
       <div class="seg" id="ink-picker">
-        <button data-ink="sumi" class="on ink-sumi" title="sumi ink">墨</button>
-        <button data-ink="vermillion" class="ink-verm" title="vermillion ink">朱</button>
+        <button data-ink="sumi" class="on"><span class="ink-dot dot-sumi"></span>Ink</button>
+        <button data-ink="vermillion"><span class="ink-dot dot-verm"></span>Vermillion</button>
       </div>
       <div class="seg" id="size-picker">
-        <button data-size="fine" title="fine brush">細</button>
-        <button data-size="bold" class="on" title="bold brush">太</button>
+        <button data-size="fine"><span class="size-dot dot-fine"></span>Fine</button>
+        <button data-size="bold" class="on"><span class="size-dot dot-bold"></span>Bold</button>
       </div>
       <button id="btn-undo" class="btn btn-ghost">Undo</button>
       <button id="btn-clear" class="btn btn-ghost">Wash Away</button>
