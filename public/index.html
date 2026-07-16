@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Inkbound Scroll</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500&family=Noto+Serif+JP:wght@400;500;600;700&family=Klee+One:wght@400;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@300;400;500&family=Noto+Serif+JP:wght@400;500;600;700&family=Klee+One:wght@400;600&family=Caveat:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -22,24 +22,44 @@
       <feTurbulence type="fractalNoise" baseFrequency="0.5" numOctaves="2" result="n" seed="3"/>
       <feDisplacementMap in="SourceGraphic" in2="n" scale="6"/>
     </filter>
-    <linearGradient id="rod-grad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#4a3d33"/><stop offset="0.45" stop-color="#241d17"/>
-      <stop offset="0.55" stop-color="#15100c"/><stop offset="1" stop-color="#3a2f26"/>
+    <linearGradient id="wood-rod" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#7a5638"/><stop offset="0.18" stop-color="#5a3d26"/>
+      <stop offset="0.5" stop-color="#382416"/><stop offset="0.52" stop-color="#2c1b10"/>
+      <stop offset="0.8" stop-color="#4a3220"/><stop offset="1" stop-color="#63452c"/>
     </linearGradient>
-    <radialGradient id="knob-grad" cx="0.35" cy="0.3" r="1">
-      <stop offset="0" stop-color="#b8544e"/><stop offset="0.6" stop-color="#8c2f2b"/>
-      <stop offset="1" stop-color="#571a17"/>
+    <radialGradient id="wood-knob" cx="0.32" cy="0.28" r="1.05">
+      <stop offset="0" stop-color="#8a6340"/><stop offset="0.45" stop-color="#5a3d26"/>
+      <stop offset="0.8" stop-color="#341f10"/><stop offset="1" stop-color="#241408"/>
     </radialGradient>
     <linearGradient id="gold-grad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#d8b96a"/><stop offset="0.5" stop-color="#b08d3e"/>
-      <stop offset="1" stop-color="#7d6224"/>
+      <stop offset="0" stop-color="#e8cd85"/><stop offset="0.35" stop-color="#c9a44e"/>
+      <stop offset="0.65" stop-color="#a67e2e"/><stop offset="1" stop-color="#6e521c"/>
     </linearGradient>
+    <filter id="wood-grain" x="-5%" y="-20%" width="110%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.012 0.5" numOctaves="3" seed="9" result="n"/>
+      <feColorMatrix in="n" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 0.28 0" result="shadegrain"/>
+      <feComposite in="shadegrain" in2="SourceGraphic" operator="in" result="grain"/>
+      <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="grain"/></feMerge>
+    </filter>
+    <!-- carved turned-wood finial with golden band; drawn for the LEFT end -->
     <g id="finial">
-      <rect x="30" y="10" width="8" height="28" rx="2" fill="url(#gold-grad)"/>
-      <circle cx="18" cy="24" r="14" fill="url(#knob-grad)"/>
-      <circle cx="18" cy="24" r="14" fill="none" stroke="url(#gold-grad)" stroke-width="2.6"/>
-      <circle cx="18" cy="24" r="6.5" fill="none" stroke="url(#gold-grad)" stroke-width="1.6" opacity="0.85"/>
-      <circle cx="18" cy="24" r="2.2" fill="url(#gold-grad)"/>
+      <!-- turned tip knob -->
+      <circle cx="16" cy="36" r="11" fill="url(#wood-knob)"/>
+      <circle cx="16" cy="36" r="11" fill="none" stroke="#1d1006" stroke-width="1.2" opacity="0.6"/>
+      <!-- carved bulb -->
+      <ellipse cx="37" cy="36" rx="13" ry="21" fill="url(#wood-knob)"/>
+      <ellipse cx="37" cy="36" rx="13" ry="21" fill="none" stroke="#1d1006" stroke-width="1.2" opacity="0.55"/>
+      <path d="M31,19 Q37,15 43,19" fill="none" stroke="#a87f52" stroke-width="1.4" opacity="0.5"/>
+      <!-- lathe grooves -->
+      <path d="M27,25 Q37,21 47,25 M26,47 Q37,52 48,47" fill="none" stroke="#1d1006" stroke-width="1.3" opacity="0.5"/>
+      <!-- carved neck -->
+      <ellipse cx="55" cy="36" rx="6" ry="15" fill="url(#wood-knob)"/>
+      <!-- golden band -->
+      <rect x="61" y="17" width="16" height="38" rx="5" fill="url(#gold-grad)"/>
+      <rect x="63" y="21" width="12" height="3.5" rx="1.5" fill="#f6e7b7" opacity="0.55"/>
+      <rect x="61" y="17" width="16" height="38" rx="5" fill="none" stroke="#4d3a12" stroke-width="1" opacity="0.6"/>
+      <!-- engraved band pattern -->
+      <path d="M64,26 l10 6 l-10 6 l10 6 l-10 6" fill="none" stroke="#5d451a" stroke-width="1.2" opacity="0.7"/>
     </g>
   </defs>
 </svg>
@@ -120,9 +140,11 @@
 
   <div class="scroll-area" id="scroll-area">
     <div class="scroll-stage">
-      <svg class="scroll-rod rod-top" viewBox="0 0 900 48" preserveAspectRatio="none" aria-hidden="true">
-        <rect x="34" y="14" width="832" height="20" rx="10" fill="url(#rod-grad)"/>
-        <rect x="34" y="17" width="832" height="4" rx="2" fill="#5a4a3c" opacity="0.5"/>
+      <svg class="scroll-rod rod-top" viewBox="0 0 900 72" preserveAspectRatio="none" aria-hidden="true">
+        <g filter="url(#wood-grain)">
+          <rect x="74" y="22" width="752" height="28" rx="13" fill="url(#wood-rod)"/>
+        </g>
+        <rect x="74" y="26" width="752" height="5" rx="2.5" fill="#8a6340" opacity="0.45"/>
         <use href="#finial"/>
         <use href="#finial" transform="translate(900,0) scale(-1,1)"/>
       </svg>
@@ -188,9 +210,11 @@
 
         <div class="brocade brocade-bottom" aria-hidden="true"></div>
       </div>
-      <svg class="scroll-rod rod-bottom" viewBox="0 0 900 48" preserveAspectRatio="none" aria-hidden="true">
-        <rect x="34" y="14" width="832" height="20" rx="10" fill="url(#rod-grad)"/>
-        <rect x="34" y="17" width="832" height="4" rx="2" fill="#5a4a3c" opacity="0.5"/>
+      <svg class="scroll-rod rod-bottom" viewBox="0 0 900 72" preserveAspectRatio="none" aria-hidden="true">
+        <g filter="url(#wood-grain)">
+          <rect x="74" y="22" width="752" height="28" rx="13" fill="url(#wood-rod)"/>
+        </g>
+        <rect x="74" y="26" width="752" height="5" rx="2.5" fill="#8a6340" opacity="0.45"/>
         <use href="#finial"/>
         <use href="#finial" transform="translate(900,0) scale(-1,1)"/>
       </svg>
