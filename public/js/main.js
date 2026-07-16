@@ -11,6 +11,7 @@ let history = [];       // [{paragraphs, recognition?, kind?, drawing?, text?}]
 let scrollTitle = null;
 let ended = false;
 let storyStarted = false;
+let pendingReveal = null;   // {idx, proceed, timer} — narration held for the morph
 
 // ── screens / ui helpers ──
 function show(screenId) {
@@ -122,12 +123,12 @@ function handle(msg) {
       revealParagraphs(msg.paragraphs, () => showRequest(msg.request));
       break;
 
-    case "turn_result":
+    case "turn_result": {
       $("thinking").classList.add("hidden");
       history.push(msg.entry);
       appendContribution(msg.entry);
       brush.clear();
-      revealParagraphs(msg.paragraphs, () => {
+      const proceed = () => revealParagraphs(msg.paragraphs, () => {
         if (msg.is_ending) {
           ended = true;
           showEnding();
@@ -135,17 +136,31 @@ function handle(msg) {
           showRequest(msg.request);
         }
       });
+      if (msg.entry.kind === "draw" && !msg.entry.svg) {
+        // hold the narration until the spirit's art arrives and the morph plays
+        holdReveal(history.length - 1, proceed);
+      } else {
+        proceed();
+      }
       break;
+    }
 
     case "morph_svg": {
       if (history[msg.index]) history[msg.index].svg = msg.svg;
       const wrap = flow.querySelector(`.morph-wrap[data-idx="${msg.index}"]`);
-      if (wrap && !wrap.querySelector("svg.morph-dst")) {
+      let morphed = false;
+      if (msg.svg && wrap && !wrap.querySelector("svg.morph-dst")) {
         const svg = sanitizeSvg(msg.svg);
         if (svg) {
           wrap.appendChild(svg);
           playMorph(wrap);
+          morphed = true;
         }
+      }
+      // release held narration: after the morph has had a moment to bloom,
+      // or immediately if there is no art to show
+      if (pendingReveal && pendingReveal.idx === msg.index) {
+        releaseReveal(morphed ? 1600 : 0);
       }
       break;
     }
@@ -160,10 +175,29 @@ function handle(msg) {
 
     case "error":
       $("thinking").classList.add("hidden");
+      releaseReveal(0);
       unlockPanels();
       toast(msg.message);
       break;
   }
+}
+
+function holdReveal(idx, proceed) {
+  releaseReveal(0); // flush any stale hold first
+  pendingReveal = {
+    idx,
+    proceed,
+    timer: setTimeout(() => releaseReveal(0), 8000), // failsafe: never stall the story
+  };
+}
+
+function releaseReveal(delay) {
+  if (!pendingReveal) return;
+  const { proceed, timer } = pendingReveal;
+  clearTimeout(timer);
+  pendingReveal = null;
+  if (delay) setTimeout(proceed, delay);
+  else proceed();
 }
 
 // ── rendering ──

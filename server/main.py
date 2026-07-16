@@ -73,13 +73,15 @@ async def send(ws: WebSocket, msg: dict):
     await ws.send_text(json.dumps(msg))
 
 
-async def deliver_svg(room: "Room", index: int, recognition: str, image: str):
-    """Generate refined line art in the background and push it when ready."""
+async def finish_svg(room: "Room", index: int, svg_task: "asyncio.Task[str]"):
+    """Await the art task (already running since submit) and push the result."""
     try:
-        svg = await story.generate_svg(recognition, image)
+        svg = await svg_task
     except Exception:
         svg = ""
     if not svg:
+        # tell clients to stop holding the narration for this drawing
+        await room.broadcast({"type": "morph_svg", "index": index, "svg": ""})
         return
     if 0 <= index < len(room.history):
         room.history[index]["svg"] = svg
@@ -165,6 +167,11 @@ async def ws_endpoint(ws: WebSocket):
                     continue
                 room.busy = True
                 await room.broadcast({"type": "thinking", "what": "turn"})
+                svg_task = None
+                if kind == "draw":
+                    # start the art in parallel with the story turn
+                    svg_task = asyncio.create_task(
+                        story.generate_svg("", contribution["image"]))
                 try:
                     # nudge a "write" turn if the last two requests were drawings
                     want_write = (len(room.request_kinds) >= 2
@@ -195,13 +202,16 @@ async def ws_endpoint(ws: WebSocket):
                         "is_ending": room.ended,
                         "entry": entry,
                     })
-                    if kind == "draw":
-                        asyncio.create_task(deliver_svg(
-                            room, len(room.history) - 1,
-                            result["recognition"], contribution["image"]))
+                    if svg_task is not None:
+                        asyncio.create_task(finish_svg(
+                            room, len(room.history) - 1, svg_task))
                 except story.StoryError as e:
+                    if svg_task is not None:
+                        svg_task.cancel()
                     await room.broadcast({"type": "error", "message": str(e)})
                 except Exception as e:  # never let a turn kill the socket loop
+                    if svg_task is not None:
+                        svg_task.cancel()
                     await room.broadcast({"type": "error", "message": f"the ink spilled: {e}"})
                 finally:
                     room.busy = False

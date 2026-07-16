@@ -373,9 +373,14 @@ async def generate_svg(recognition: str, image_data_url: str | None) -> str:
     if not API_KEY:
         return ""
     user_content: list | str
-    text = (f"The players drew: \"{recognition}\". "
-            f"Redraw it as an elegant sumi-e line-art SVG, keeping the spirit and "
-            f"rough pose of their sketch{' (attached)' if image_data_url else ''}.")
+    if recognition:
+        text = (f"The players drew: \"{recognition}\". "
+                f"Redraw it as an elegant sumi-e line-art SVG, keeping the spirit and "
+                f"rough pose of their sketch{' (attached)' if image_data_url else ''}.")
+    else:
+        text = ("Interpret the players' rough sketch (attached) yourself — choose the "
+                "most charming, story-worthy reading of it — and redraw it as an "
+                "elegant sumi-e line-art SVG, keeping its spirit and rough pose.")
     if image_data_url:
         user_content = [
             {"type": "image_url", "image_url": {"url": image_data_url}},
