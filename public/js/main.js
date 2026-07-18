@@ -1,7 +1,7 @@
 import { Brush } from "./brush.js";
 import { saveScroll, listScrolls, deleteScroll } from "./archive.js";
 import { scrollToPdf } from "./pdf.js";
-import { sanitizeSvg, playMorph } from "./inkmorph.js";
+import { sanitizeSvg, playMorph, playScene } from "./inkmorph.js";
 import { audio } from "./audio.js";
 
 const $ = (id) => document.getElementById(id);
@@ -45,6 +45,7 @@ function lobbyConfig() {
   return {
     length: segValue(document.querySelector('.seg[data-config="length"]')) || "classic",
     tone: segValue(document.querySelector('.seg[data-config="tone"]')) || "random",
+    voice: segValue(document.querySelector('.seg[data-config="voice"]')) || "prose",
     idea: $("seed-idea").value.trim(),
   };
 }
@@ -157,7 +158,8 @@ function handle(msg) {
       scrollTitle = msg.title;
       $("scroll-title").textContent = msg.title;
       $("thinking").classList.add("hidden");
-      history.push({ paragraphs: msg.paragraphs });
+      history.push({ paragraphs: msg.paragraphs, scene: msg.scene || undefined });
+      if (msg.scene) appendScene(history[history.length - 1], history.length - 1);
       revealParagraphs(msg.paragraphs, () => showRequest(msg.request));
       break;
 
@@ -169,6 +171,7 @@ function handle(msg) {
       history.push(msg.entry);
       appendContribution(msg.entry);
       brush.clear();
+      if (msg.entry.scene) appendScene(msg.entry, history.length - 1);
       const proceed = () => revealParagraphs(msg.paragraphs, () => {
         if (msg.is_ending) {
           ended = true;
@@ -205,6 +208,31 @@ function handle(msg) {
       // or immediately if there is no art to show
       if (pendingReveal && pendingReveal.idx === msg.index) {
         releaseReveal(morphed ? 1600 : 0);
+      }
+      break;
+    }
+
+    case "scene_svg": {
+      if (history[msg.index]) history[msg.index].scene_svg = msg.svg;
+      const fig = flow.querySelector(`.scene-figure[data-idx="${msg.index}"]`);
+      if (!fig) break;
+      fig.classList.remove("awaiting-scene");
+      if (!msg.svg) {
+        fig.remove(); // the painter's brush failed — leave no empty frame
+        break;
+      }
+      if (!fig.querySelector("svg.scene-art")) {
+        const svg = sanitizeSvg(msg.svg, {
+          className: "scene-art",
+          maxPaths: 20,
+          defaultViewBox: "0 0 320 150",
+        });
+        if (svg) {
+          fig.appendChild(svg);
+          playScene(svg);
+        } else {
+          fig.remove();
+        }
       }
       break;
     }
@@ -253,11 +281,36 @@ const flow = $("story-flow");
 
 function renderHistory() {
   flow.innerHTML = "";
-  for (const entry of history) {
+  for (const [i, entry] of history.entries()) {
     if (entry.kind) appendContribution(entry, true);
+    if (entry.scene) appendScene(entry, i, true);
     for (const p of entry.paragraphs) appendParagraph(p, true);
   }
   scrollDown(true);
+}
+
+// a wide sumi-e panorama the spirit paints for key story moments
+function appendScene(entry, idx, instant = false) {
+  const fig = document.createElement("figure");
+  fig.className = "scene-figure";
+  fig.dataset.idx = idx;
+  if (entry.scene_svg) {
+    const svg = sanitizeSvg(entry.scene_svg, {
+      className: "scene-art",
+      maxPaths: 20,
+      defaultViewBox: "0 0 320 150",
+    });
+    if (!svg) return;
+    fig.appendChild(svg);
+    flow.appendChild(fig);
+    playScene(svg, { instant });
+  } else if (!instant) {
+    fig.classList.add("awaiting-scene"); // painting arrives async
+    flow.appendChild(fig);
+  } else {
+    return; // old scene that never got painted — show nothing
+  }
+  scrollDown();
 }
 
 function appendParagraph(text, instant = false) {

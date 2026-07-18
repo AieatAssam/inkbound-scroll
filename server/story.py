@@ -65,21 +65,36 @@ TONES = {
     "bittersweet": "bittersweet and warm",
 }
 
+PROSE_RULE = "- Narrate in vivid, warm prose. Short paragraphs (2-4 sentences each). No violence beyond fairy-tale peril."
+VERSE_RULE = (
+    "- Narrate entirely in short, vivid FREE VERSE. Each \"paragraph\" is one stanza "
+    "of 3-5 brief lines, separated by newline characters (\\n). Spare images, strong "
+    "verbs, room to breathe; now and then let a stanza fall into a haiku. Language a "
+    "child can follow. No violence beyond fairy-tale peril."
+)
+
 SYSTEM_PROMPT = """You are the Ink Spirit, narrator of an interactive Japanese emakimono (picture scroll) story game for children 10+ and adults playing together.
 
 Rules:
-- Narrate in vivid, warm prose. Short paragraphs (2-4 sentences each). No violence beyond fairy-tale peril.
+{voice_rule}
 - Players contribute in two ways: DRAWING with an ink brush, or WRITING a few words. Whatever they contribute becomes real in the story. NEVER say a contribution is wrong or bad — interpret generously and weave it in creatively. A potato can save the day.
 - Contributions persist: reference earlier drawings and writings when it delights.
 - Keep a hidden story spine but let player contributions derail and reshape it. Adjust the remaining beats each turn.
 - Each turn you request the NEXT contribution as {"kind": "draw"|"write", "prompt": "..."}.
   * "draw" prompts are open-ended invitations ("draw something that could calm the storm"), never prescriptive ("draw a boat").
   * "write" prompts ask for a few words only: a name for someone just met, a wish, one line of a spell or haiku, words shouted into the wind. Use "write" sparingly — roughly one turn in three, at moments where words carry weight.
+- Some turns deserve a picture: when a turn opens a new place or reaches a KEY MOMENT (an arrival, a transformation, a farewell), set "scene" to a one-line visual description an ink painter could paint. Otherwise set it to null. Use it sparingly — a picture roughly every other turn keeps them precious.
 - Respond ONLY with valid JSON matching the schema you are given. No markdown fences, no commentary."""
+
+
+def _system(voice: str) -> str:
+    rule = VERSE_RULE if voice == "verse" else PROSE_RULE
+    return SYSTEM_PROMPT.replace("{voice_rule}", rule)
 
 START_SCHEMA_HINT = """{
   "title": "string — short evocative story title",
   "paragraphs": ["2-3 opening paragraphs introducing world and problem"],
+  "scene": "string — one-line visual description of the opening vista, for an ink painting",
   "request": {"kind": "draw", "prompt": "string — invite the players' first contribution (usually draw: their companion or something the world needs)"},
   "story_state": {
     "summary": "string — compact rolling summary of the story so far",
@@ -92,6 +107,7 @@ START_SCHEMA_HINT = """{
 TURN_SCHEMA_HINT = """{
   "recognition": "string — for a drawing: what it appears to be, one short phrase; for writing: a short poetic echo of their words",
   "paragraphs": ["2-3 paragraphs weaving the contribution into the story"],
+  "scene": "string or null — one-line visual description for an ink painting IF this turn opens a new place or reaches a key moment; else null (use sparingly)",
   "request": {"kind": "draw or write", "prompt": "string"} — or null if the story ends now,
   "is_ending": false,
   "story_state": {
@@ -137,10 +153,11 @@ START_SCHEMA = {
         "properties": {
             "title": {"type": "string"},
             "paragraphs": {"type": "array", "items": {"type": "string"}},
+            "scene": {"type": "string"},
             "request": _REQUEST_SCHEMA,
             "story_state": _STORY_STATE_SCHEMA,
         },
-        "required": ["title", "paragraphs", "request", "story_state"],
+        "required": ["title", "paragraphs", "scene", "request", "story_state"],
         "additionalProperties": False,
     },
 }
@@ -152,11 +169,13 @@ TURN_SCHEMA = {
         "properties": {
             "recognition": {"type": "string"},
             "paragraphs": {"type": "array", "items": {"type": "string"}},
+            "scene": {"anyOf": [{"type": "string"}, {"type": "null"}]},
             "request": _REQUEST_SCHEMA,
             "is_ending": {"type": "boolean"},
             "story_state": _STORY_STATE_SCHEMA,
         },
-        "required": ["recognition", "paragraphs", "request", "is_ending", "story_state"],
+        "required": ["recognition", "paragraphs", "scene", "request", "is_ending",
+                     "story_state"],
         "additionalProperties": False,
     },
 }
@@ -278,13 +297,14 @@ def make_seed(config: dict) -> tuple[str, str]:
 async def start_story(config: dict) -> dict:
     seed, tone = make_seed(config)
     total = config.get("length", 6)
+    voice = config.get("voice", "prose")
     user = (
         f"Begin a brand-new scroll story. {seed} Tone: {tone}. "
         f"Plan for roughly {total} player contributions before the ending.\n"
         f"Respond with JSON exactly in this shape:\n{START_SCHEMA_HINT}"
     )
     result = await _chat([
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": _system(voice)},
         {"role": "user", "content": user},
     ], START_SCHEMA)
     for key in ("title", "paragraphs", "request", "story_state"):
@@ -297,7 +317,8 @@ async def start_story(config: dict) -> dict:
 
 
 async def resolve_turn(story_state: dict, turn: int, total_turns: int,
-                       contribution: dict, want_write: bool = False) -> dict:
+                       contribution: dict, want_write: bool = False,
+                       voice: str = "prose") -> dict:
     """contribution: {"kind": "draw", "image": dataURL} or {"kind": "write", "text": str}"""
     pacing = ("This is the FINAL contribution of the scroll. You MUST set is_ending to true "
               "and request to null. Weave this contribution into a satisfying, complete ending "
@@ -333,7 +354,7 @@ async def resolve_turn(story_state: dict, turn: int, total_turns: int,
         )
 
     result = await _chat([
-        {"role": "system", "content": SYSTEM_PROMPT},
+        {"role": "system", "content": _system(voice)},
         {"role": "user", "content": content},
     ], TURN_SCHEMA)
     for key in ("recognition", "paragraphs", "is_ending", "story_state"):
@@ -397,6 +418,59 @@ async def generate_svg(recognition: str, image_data_url: str | None) -> str:
             {"role": "user", "content": user_content},
         ],
         "max_tokens": 1600,
+    }
+    for _ in range(2):
+        try:
+            r = await _post(payload)
+        except httpx.HTTPError:
+            continue
+        if r.status_code != 200:
+            continue
+        try:
+            content = r.json()["choices"][0]["message"].get("content") or ""
+        except (KeyError, IndexError, ValueError):
+            continue
+        m = _SVG_RE.search(content)
+        if m:
+            return m.group(0)
+    return ""
+
+
+# ── scene paintings: wide sumi-e panoramas for key story moments ──
+SCENE_SYSTEM = """You are a master Japanese landscape painter (sumi-e tradition) who paints with SVG paths. You paint wide scene panoramas for moments in a story scroll.
+
+Craft rules:
+- Output ONLY an <svg> element. No markdown, no commentary, no XML prolog.
+- viewBox="0 0 320 150". A WIDE panorama with layered depth:
+  * FAR: mist-soft hills, a moon, distant roofs — thin strokes (width 1.5-2)
+  * MIDDLE: the heart of the scene — bold strokes (width 3.5-6)
+  * NEAR: one or two foreground grace notes (grass, rocks, a branch reaching in
+    from an edge) — medium strokes
+- 10 to 18 <path> elements. fill="none", stroke-linecap="round" on every path.
+- Confident brush economy: few decisive strokes per element, generous empty
+  space (ma). At least a third of the frame stays empty — mist and silence.
+- stroke="#1c1a17" (sumi) for most paths; one or two accent paths may use
+  stroke="#c73e3a" (vermillion): a sun, a lantern glow, a torii, a distant sail.
+- Japanese sensibility: asymmetry, diagonals, one clear focal point placed
+  off-center. Never clutter, never symmetrical rows.
+- The scene must READ at a glance: a viewer should recognize the described
+  moment in one second."""
+
+
+async def generate_scene_svg(description: str, mood: str = "") -> str:
+    """Paint a wide panorama for a key story moment. Returns '' on failure."""
+    if not API_KEY or not description:
+        return ""
+    text = f"Paint this scene: {description}"
+    if mood:
+        text += f"\nMood of the story right now: {mood}"
+    payload = {
+        "model": SVG_MODEL,
+        "messages": [
+            {"role": "system", "content": SCENE_SYSTEM},
+            {"role": "user", "content": text},
+        ],
+        "max_tokens": 2200,
     }
     for _ in range(2):
         try:

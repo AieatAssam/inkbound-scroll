@@ -286,6 +286,7 @@ body {
   font-family: var(--hand); font-size: 1.55rem; line-height: 1.75;
   font-weight: 500; letter-spacing: 0.012em;
   margin-bottom: var(--space-3);
+  white-space: pre-line;   /* verse stanzas keep their line breaks */
   opacity: 0; transform: translateY(8px); filter: blur(3px);
   animation: ink-settle 1.1s ease forwards;
 }
@@ -330,6 +331,37 @@ body {
   border: 1px solid currentColor; border-radius: 999px; padding: 2px 12px;
   margin-bottom: var(--space-2);
 }
+
+/* ── scene paintings: key-moment sumi-e panoramas ── */
+.scene-figure {
+  margin: var(--space-3) auto; width: 100%; max-width: 600px;
+  position: relative;
+}
+.scene-figure svg.scene-art { width: 100%; height: auto; display: block; }
+.scene-art path {
+  fill: none; stroke-linecap: round; stroke-linejoin: round;
+}
+.scene-art path:not([stroke]) { stroke: var(--sumi); }
+/* while the painter works: an empty stretch of paper, breathing */
+.scene-figure.awaiting-scene { min-height: 64px; }
+.scene-figure.awaiting-scene::after {
+  content: "the ink dreams the scene…";
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--hand); font-size: 1.05rem; color: var(--sumi-soft);
+  animation: paint-pulse 1.6s ease-in-out infinite;
+}
+/* once painted, the panorama stays quietly alive */
+.scene-art.scene-alive path { stroke-dasharray: none !important; stroke-dashoffset: 0 !important; }
+.scene-art.scene-alive { animation: scene-breathe 16s ease-in-out infinite alternate; transform-origin: 50% 100%; }
+@keyframes scene-breathe {
+  from { transform: scale(1); }
+  to { transform: scale(1.015) translateY(-1.5px); }
+}
+.scene-art.scene-alive path[stroke="#c73e3a"] {
+  animation: verm-glow 5.5s ease-in-out infinite;
+}
+@keyframes verm-glow { 50% { opacity: 0.55; } }
 
 .thinking {
   color: var(--sumi-soft); font-style: italic; padding: var(--space-3);
@@ -493,6 +525,8 @@ body {
   .morph-wrap img.morph-src, .morph-wrap svg.morph-dst path { transition: none !important; }
   .chapter-divider circle { animation: none; opacity: 1; }
   .mtn-far, .mtn-mid { animation: none; }
+  .scene-art.scene-alive, .scene-art.scene-alive path[stroke="#c73e3a"],
+  .scene-figure.awaiting-scene::after { animation: none; }
   .scroll-stage.unrolling .scroll-paper,
   .scroll-stage.unrolling .rod-bottom { animation: none; }
   .scroll-stage.unrolling .scroll-body::after { display: none; }

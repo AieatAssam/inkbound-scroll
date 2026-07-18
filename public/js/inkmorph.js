@@ -21,7 +21,11 @@ function jsonToMarkup(src) {
   }
 }
 
-export function sanitizeSvg(src) {
+export function sanitizeSvg(src, {
+  className = "morph-dst",
+  maxPaths = 26,
+  defaultViewBox = "0 0 200 120",
+} = {}) {
   if (!src || typeof src !== "string") return null;
   src = src.trim();
   if (src.startsWith("{")) {
@@ -39,8 +43,8 @@ export function sanitizeSvg(src) {
 
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
   const vb = srcSvg.getAttribute("viewBox");
-  svg.setAttribute("viewBox", vb && VIEWBOX_RE.test(vb) ? vb : "0 0 200 120");
-  svg.setAttribute("class", "morph-dst");
+  svg.setAttribute("viewBox", vb && VIEWBOX_RE.test(vb) ? vb : defaultViewBox);
+  svg.setAttribute("class", className);
 
   const SAFE_STROKES = new Set(["#1c1a17", "#c73e3a"]);
   let kept = 0;
@@ -54,10 +58,36 @@ export function sanitizeSvg(src) {
     const stroke = (p.getAttribute("stroke") || "").toLowerCase().trim();
     if (SAFE_STROKES.has(stroke)) np.setAttribute("stroke", stroke);
     svg.appendChild(np);
-    if (++kept >= 26) break;
+    if (++kept >= maxPaths) break;
   }
   if (!kept) console.warn("inkmorph: model svg had no usable paths");
   return kept ? svg : null;
+}
+
+// Animate a scene panorama: strokes paint themselves in layer order, then
+// the painting stays subtly alive (vermillion breath, drifting air — css).
+export function playScene(svg, { instant = false } = {}) {
+  const paths = [...svg.querySelectorAll("path")];
+  if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    svg.classList.add("scene-alive");
+    return;
+  }
+  paths.forEach((p) => {
+    const len = p.getTotalLength ? p.getTotalLength() : 300;
+    p.style.strokeDasharray = len;
+    p.style.strokeDashoffset = len;
+  });
+  const STAGGER = 220;
+  const DRAW = 1100;
+  requestAnimationFrame(() => {
+    paths.forEach((p, i) => {
+      p.style.transition =
+        `stroke-dashoffset ${DRAW}ms cubic-bezier(0.65,0,0.35,1) ${300 + i * STAGGER}ms`;
+      p.style.strokeDashoffset = 0;
+    });
+    setTimeout(() => svg.classList.add("scene-alive"),
+      300 + paths.length * STAGGER + DRAW);
+  });
 }
 
 // Animate: player drawing dissolves while the spirit's line art draws itself.

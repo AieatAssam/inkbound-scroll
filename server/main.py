@@ -65,12 +65,24 @@ def clean_config(raw: dict) -> dict:
     return {
         "length": raw.get("length") if raw.get("length") in LENGTHS else "classic",
         "tone": raw.get("tone") if raw.get("tone") in (*story.TONES, "random") else "random",
+        "voice": raw.get("voice") if raw.get("voice") in ("prose", "verse") else "prose",
         "idea": str(raw.get("idea") or "")[:300],
     }
 
 
 async def send(ws: WebSocket, msg: dict):
     await ws.send_text(json.dumps(msg))
+
+
+async def finish_scene(room: "Room", index: int, description: str, mood: str):
+    """Paint the key-moment panorama in the background and push it when done."""
+    try:
+        svg = await story.generate_scene_svg(description, mood)
+    except Exception:
+        svg = ""
+    if 0 <= index < len(room.history):
+        room.history[index]["scene_svg"] = svg
+    await room.broadcast({"type": "scene_svg", "index": index, "svg": svg})
 
 
 async def finish_svg(room: "Room", index: int, svg_task: "asyncio.Task[str]"):
@@ -141,12 +153,22 @@ async def ws_endpoint(ws: WebSocket):
                     room.request_kinds.append(result["request"].get("kind", "draw"))
                     room.title = result["title"]
                     room.turn = 1
-                    room.history.append({"paragraphs": result["paragraphs"]})
+                    scene = (result.get("scene") or "").strip() or None
+                    entry = {"paragraphs": result["paragraphs"]}
+                    if scene:
+                        entry["scene"] = scene
+                        entry["scene_svg"] = ""
+                    room.history.append(entry)
                     await room.broadcast({
                         "type": "story_started", "title": result["title"],
                         "paragraphs": result["paragraphs"],
+                        "scene": scene,
                         "request": result["request"],
                     })
+                    if scene:
+                        asyncio.create_task(finish_scene(
+                            room, len(room.history) - 1, scene,
+                            result["story_state"].get("mood", "")))
                 except story.StoryError as e:
                     await room.broadcast({"type": "error", "message": str(e)})
                 except Exception as e:  # never let a turn kill the socket loop
@@ -174,7 +196,8 @@ async def ws_endpoint(ws: WebSocket):
                                   and all(k == "draw" for k in room.request_kinds[-2:]))
                     result = await story.resolve_turn(
                         room.story_state, room.turn, room.total_turns, contribution,
-                        want_write=want_write)
+                        want_write=want_write,
+                        voice=room.config.get("voice", "prose"))
                     room.story_state = result["story_state"]
                     room.last_request = result.get("request")
                     if room.last_request:
@@ -189,6 +212,10 @@ async def ws_endpoint(ws: WebSocket):
                         entry["svg"] = ""
                     else:
                         entry["text"] = contribution["text"].strip()[:300]
+                    scene = (result.get("scene") or "").strip() or None
+                    if scene:
+                        entry["scene"] = scene
+                        entry["scene_svg"] = ""
                     room.history.append(entry)
                     await room.broadcast({
                         "type": "turn_result",
@@ -205,6 +232,10 @@ async def ws_endpoint(ws: WebSocket):
                             result["recognition"], contribution["image"]))
                         asyncio.create_task(finish_svg(
                             room, len(room.history) - 1, svg_task))
+                    if scene:
+                        asyncio.create_task(finish_scene(
+                            room, len(room.history) - 1, scene,
+                            result["story_state"].get("mood", "")))
                 except story.StoryError as e:
                     if svg_task is not None:
                         svg_task.cancel()
