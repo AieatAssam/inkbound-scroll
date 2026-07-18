@@ -256,13 +256,14 @@ body {
 .scroll-paper {
   margin: 0 13%;              /* paper well inside the rod — finials stand proud */
   padding: var(--space-4) var(--space-4) var(--space-3);
-  /* aged papyrus: crumpled-paper tile (CC0, ambientCG Paper005) under a warm veil */
+  /* aged parchment: seamless mirror-baked tile (CC0, VWolfdog @ OpenGameArt)
+     under a light veil that keeps the ink readable */
   background:
     linear-gradient(90deg, rgba(28,26,23,0.06), transparent 3%, transparent 97%, rgba(28,26,23,0.06)),
     linear-gradient(180deg, rgba(28,26,23,0.10), rgba(28,26,23,0) 26px),
     linear-gradient(0deg, rgba(28,26,23,0.10), rgba(28,26,23,0) 26px),
-    linear-gradient(rgba(246,238,216,0.84), rgba(246,238,216,0.84)),
-    url("../img/texture-paper.jpg") center / 380px,
+    linear-gradient(rgba(248,240,220,0.5), rgba(248,240,220,0.5)),
+    url("../img/texture-paper.jpg") center / 680px,
     var(--paper);
   background-blend-mode: multiply, multiply, multiply, normal, normal, normal;
   box-shadow:
