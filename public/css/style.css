@@ -9,10 +9,10 @@
   --vermillion: #c73e3a;
   --gold: #b08d3e;
   --border: rgba(28, 26, 23, 0.14);
-  /* Klee One (Japanese schoolbook pen) carries the UI — handwritten but legible;
+  /* Yomogi (Japanese felt-pen handwriting) carries the UI;
      Caveat stays the story voice */
-  --serif: "Klee One", "Noto Serif JP", serif;
-  --sans: "Klee One", "Noto Sans JP", sans-serif;
+  --serif: "Yomogi", "Klee One", serif;
+  --sans: "Yomogi", "Klee One", sans-serif;
   --hand: "Caveat", "Klee One", cursive;
   --space-1: 8px; --space-2: 16px; --space-3: 24px;
   --space-4: 40px; --space-5: 64px; --space-6: 96px;
