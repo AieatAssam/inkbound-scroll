@@ -99,7 +99,8 @@ START_SCHEMA_HINT = """{
   "request": {"kind": "draw", "prompt": "string — invite the players' first contribution (usually draw: their companion or something the world needs)"},
   "story_state": {
     "summary": "string — compact rolling summary of the story so far",
-    "spine": ["3-5 planned future beats, adjustable"],
+    "pivot": "string — the opening plan for the tale, in one line",
+    "spine": ["3-5 planned future beats — a first guess, expected to be rewritten"],
     "characters": ["named characters and player-made things so far"],
     "mood": "string"
   }
@@ -113,7 +114,8 @@ TURN_SCHEMA_HINT = """{
   "is_ending": false,
   "story_state": {
     "summary": "string — updated rolling summary",
-    "spine": ["remaining beats REWRITTEN around the newest contribution"],
+    "pivot": "string — one line: what the old plan was, and how this contribution just changed it",
+    "spine": ["remaining beats RECOMPUTED from scratch around the newest contribution"],
     "characters": ["updated list incl. the new contribution"],
     "mood": "string"
   }
@@ -125,11 +127,12 @@ _STORY_STATE_SCHEMA = {
     "type": "object",
     "properties": {
         "summary": {"type": "string"},
+        "pivot": {"type": "string"},
         "spine": {"type": "array", "items": {"type": "string"}},
         "characters": {"type": "array", "items": {"type": "string"}},
         "mood": {"type": "string"},
     },
-    "required": ["summary", "spine", "characters", "mood"],
+    "required": ["summary", "pivot", "spine", "characters", "mood"],
     "additionalProperties": False,
 }
 _REQUEST_SCHEMA = {
@@ -342,9 +345,12 @@ async def resolve_turn(story_state: dict, turn: int, total_turns: int,
         f"{story_so_far}"
         f"Current story state:\n{json.dumps(story_state, ensure_ascii=False)}\n\n"
         f"{pacing}\n{variety}"
-        f"Weave the players' contribution into the story so it DECIDES where the tale "
-        f"goes next — rewrite the remaining spine around it, don't just nod to it. "
-        f"Stay consistent with the story so far, and update the state.\n"
+        f"RECOMPUTE THE SPINE FIRST: set the old spine aside, look at what the players "
+        f"just contributed, and ask where the tale WANTS to go now. Write the pivot "
+        f"line (old plan vs new direction), then write the remaining beats fresh from "
+        f"the contribution — keep an old beat only if it genuinely still fits.\n"
+        f"Then weave the contribution into the narration so it DECIDES where the tale "
+        f"goes next. Stay consistent with the story so far, and update the state.\n"
         f"If the story ends this turn, set is_ending true and request null, and make the "
         f"final paragraph a proper ending.\n"
         f"Respond with JSON exactly in this shape:\n{TURN_SCHEMA_HINT}"

@@ -200,7 +200,7 @@ function handle(msg) {
         const svg = sanitizeSvg(msg.svg);
         if (svg) {
           wrap.appendChild(svg);
-          playMorph(wrap);
+          audio.scenePaint(playMorph(wrap)); // the spirit's brush is audible
           morphed = true;
         }
       }
@@ -360,7 +360,8 @@ function appendContribution(entry, instant = false) {
     if (svg) wrap.appendChild(svg);
     fig.appendChild(wrap);
     flow.appendChild(fig);
-    playMorph(wrap, { instant });
+    const dur = playMorph(wrap, { instant });
+    if (dur) audio.scenePaint(dur);
   }
   scrollDown();
 }

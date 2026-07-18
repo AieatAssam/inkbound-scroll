@@ -144,19 +144,22 @@ export function playScene(svg, { instant = false } = {}) {
 export function playMorph(wrap, { instant = false } = {}) {
   const img = wrap.querySelector(".morph-src");
   const svg = wrap.querySelector(".morph-dst");
-  if (!svg) return;
+  if (!svg) return 0;
   const paths = [...svg.querySelectorAll("path")];
 
   if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     wrap.classList.add("morphed");
-    return;
+    return 0;
   }
 
+  const opts = { lead: 400, draw: 850, gap: 520 };
+  const total = opts.lead + strokeGroups(paths).length * opts.gap + opts.draw;
   prepareDash(paths);
   requestAnimationFrame(() => {
     wrap.classList.add("morphing");           // img starts dissolving (css)
-    const total = paintByGroups(paths, { lead: 400, draw: 850, gap: 520 });
+    paintByGroups(paths, opts);
     setTimeout(() => wrap.classList.add("morphed"), total);
     if (img) img.style.transitionDuration = `${Math.min(total, 2600)}ms`;
   });
+  return total;
 }
