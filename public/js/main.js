@@ -2,6 +2,7 @@ import { Brush } from "./brush.js";
 import { saveScroll, listScrolls, deleteScroll } from "./archive.js";
 import { scrollToPdf } from "./pdf.js";
 import { sanitizeSvg, playMorph } from "./inkmorph.js";
+import { audio } from "./audio.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -48,9 +49,45 @@ function lobbyConfig() {
   };
 }
 
+// ── sound ──
+const soundBtn = $("btn-sound");
+function syncSoundBtn() {
+  soundBtn.classList.toggle("muted", audio.muted);
+  soundBtn.setAttribute("aria-pressed", String(!audio.muted));
+}
+soundBtn.onclick = () => {
+  audio.ensure();
+  audio.setMuted(!audio.muted);
+  syncSoundBtn();
+};
+syncSoundBtn();
+// warm up the audio context on the first gesture anywhere
+document.addEventListener("pointerdown", () => audio.ensure(), { once: true });
+
+// the scroll unfurls: animation + heavy-paper sound, once per new scroll
+let unrolled = false;
+function unrollScroll() {
+  if (unrolled) return;
+  unrolled = true;
+  audio.unroll();
+  const stage = document.querySelector(".scroll-stage");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (reduced) return;
+  stage.classList.add("unrolling");
+  stage.addEventListener("animationend", function done(e) {
+    if (e.target.classList.contains("scroll-paper")) {
+      stage.classList.remove("unrolling");
+      stage.removeEventListener("animationend", done);
+      scrollDown();
+    }
+  });
+}
+
 // ── brush ──
 const brush = new Brush($("draw-canvas"), {
   onStroke: (stroke) => send({ type: "stroke", stroke }),
+  onStrokeStart: () => audio.brushStart(),
+  onStrokeEnd: () => audio.brushStop(),
 });
 
 $("ink-picker").addEventListener("click", (e) => {
@@ -87,6 +124,7 @@ function handle(msg) {
       $("room-code").textContent = msg.code;
       $("player-count").textContent = msg.players;
       show("game");
+      unrollScroll();
       if (!storyStarted && msg.players === 1) send({ type: "start_story" });
       break;
 
@@ -125,6 +163,9 @@ function handle(msg) {
 
     case "turn_result": {
       $("thinking").classList.add("hidden");
+      // retire the old request panel while the narration unfolds
+      $("brush-panel").classList.add("hidden");
+      $("write-panel").classList.add("hidden");
       history.push(msg.entry);
       appendContribution(msg.entry);
       brush.clear();
@@ -170,6 +211,10 @@ function handle(msg) {
 
     case "stroke":
       brush.drawStroke(msg.stroke);
+      // a friend's brush whispers too
+      audio.brushStart();
+      clearTimeout(handle._remoteBrushT);
+      handle._remoteBrushT = setTimeout(() => audio.brushStop(), 450);
       break;
 
     case "clear_canvas":
@@ -268,8 +313,12 @@ function appendContribution(entry, instant = false) {
 
 function revealParagraphs(paragraphs, done) {
   let i = 0;
+  if (paragraphs.length) audio.penStart();
   const next = () => {
-    if (i >= paragraphs.length) return done?.();
+    if (i >= paragraphs.length) {
+      audio.penStop();
+      return done?.();
+    }
     appendParagraph(paragraphs[i++]);
     setTimeout(next, 1800);
   };
@@ -335,6 +384,9 @@ function resetGame() {
   $("drawing-prompt").textContent = "";
   ws?.close();
   ws = null;
+  unrolled = false;
+  audio.penStop();
+  audio.brushStop();
 }
 
 // ── lobby actions ──

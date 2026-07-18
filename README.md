@@ -24,6 +24,11 @@ randomized story that adapts to the drawings.
 - **Multiplayer** — 4-letter room codes; strokes sync live over websockets.
 - **Keepsakes** — finished scrolls save to the browser (IndexedDB) and export
   as a PDF with all drawings and narration.
+- **Sound & motion** — the scroll unfurls with a heavy-paper sound when a tale
+  begins, a fountain-pen nib scratches while narration appears, and the brush
+  drags audibly (with slight pitch variation) while anyone draws. Mute toggle
+  bottom-right, remembered across visits; all motion respects
+  `prefers-reduced-motion`.
 
 ## Run
 
@@ -74,6 +79,27 @@ subjects, weaker on complex creatures).
 ```
 server/main.py    FastAPI app: static files + websocket rooms
 server/story.py   OpenRouter calls, prompts, JSON contract
-public/           vanilla JS frontend (brush, story flow, PDF, archive)
+public/           vanilla JS frontend (brush, story flow, PDF, archive, audio)
+public/audio/     CC0 sound effects (see Audio credits)
 design-system/    generated design tokens (ui-ux-pro-max)
 ```
+
+## Audio credits
+
+All sound effects are from [Freesound](https://freesound.org) under the
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (public domain)
+license. Attribution is not required by CC0 but is given with thanks:
+
+| file | sound | author |
+|---|---|---|
+| `public/audio/pen-writing.mp3` | [Writing with Fountain Pen Nib](https://freesound.org/people/black_trillium/sounds/397282/) | black_trillium |
+| `public/audio/brush-stroke.mp3` | [Underlining Stroke on Paper](https://freesound.org/people/zembacraftworks/sounds/428338/) | zembacraftworks |
+| `public/audio/scroll-unroll.mp3` | [Unrolling Scroll](https://freesound.org/people/spookymodem/sounds/202107/) | spookymodem |
+
+## Texture credits
+
+The scroll rod and finials are textured with the photographic walnut material
+[Wood 027](https://ambientcg.com/view?id=Wood027) from
+[ambientCG](https://ambientcg.com), licensed
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
+(crops stored as `public/img/wood-rod.jpg` and `public/img/wood-knob.jpg`).

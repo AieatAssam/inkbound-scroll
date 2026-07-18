@@ -45,10 +45,14 @@ body {
   pointer-events: none; opacity: 0; animation: mist-rise 2.4s ease 0.3s forwards;
 }
 .mtn { fill: var(--sumi); }
-.mtn-far { opacity: 0.05; }
-.mtn-mid { opacity: 0.09; }
+.mtn-far { opacity: 0.05; animation: mist-drift 46s ease-in-out infinite alternate; }
+.mtn-mid { opacity: 0.09; animation: mist-drift 34s ease-in-out infinite alternate-reverse; }
 .mtn-near { opacity: 0.14; }
 @keyframes mist-rise { to { opacity: 1; } }
+@keyframes mist-drift {
+  from { transform: translateX(-14px); }
+  to { transform: translateX(14px); }
+}
 
 /* ensō + seal */
 .seal-wrap { position: relative; width: 120px; height: 120px; margin: 0 auto var(--space-3); }
@@ -167,6 +171,11 @@ body {
 .btn:disabled { opacity: 0.4; pointer-events: none; }
 
 /* ── game ── */
+#game.active {
+  background-image:
+    radial-gradient(ellipse at 0% 0%, rgba(28, 26, 23, 0.05), transparent 42%),
+    radial-gradient(ellipse at 100% 100%, rgba(28, 26, 23, 0.06), transparent 46%);
+}
 .game-header {
   display: flex; justify-content: space-between; align-items: center;
   padding: var(--space-2) var(--space-4);
@@ -189,19 +198,58 @@ body {
   width: min(760px, 96%);
   display: flex; flex-direction: column; align-items: stretch;
 }
+
+/* paper + bottom rod: the rod rides the unrolling edge */
+.scroll-body {
+  display: flex; flex-direction: column; align-items: stretch;
+  position: relative;
+}
+
+/* the scroll unrolls downward when a new tale begins:
+   paper grows from under the top rod while the bottom rod travels
+   with the edge, a rolled-up paper cylinder shrinking above it */
+.scroll-stage.unrolling .scroll-paper {
+  overflow: hidden;
+  animation: paper-unfurl 2.8s cubic-bezier(0.16, 0.8, 0.3, 1) both;
+}
+@keyframes paper-unfurl {
+  from { max-height: 0; }
+  to { max-height: 1600px; }
+}
+.scroll-stage.unrolling .rod-bottom {
+  animation: rod-settle-unroll 2.8s cubic-bezier(0.16, 0.8, 0.3, 1) both;
+}
+@keyframes rod-settle-unroll {
+  0% { transform: translateY(-2px); }
+  86% { transform: translateY(3px); }
+  100% { transform: translateY(0); }
+}
+/* the remaining rolled-up paper, sitting on the travelling rod */
+.scroll-stage.unrolling .scroll-body::after {
+  content: ""; position: absolute; left: 11%; right: 11%;
+  bottom: 44px; height: 34px; border-radius: 999px;
+  background: linear-gradient(180deg,
+    #b3a88c, #f8f3e6 32%, #eee6d2 55%, #cfc4a6 78%, #857a5f);
+  box-shadow: 0 4px 10px rgba(28, 26, 23, 0.35),
+    inset 0 0 18px rgba(176, 141, 62, 0.25);
+  z-index: 3; pointer-events: none;
+  animation: roll-vanish 2.8s cubic-bezier(0.16, 0.8, 0.3, 1) both;
+}
+@keyframes roll-vanish {
+  0% { height: 38px; opacity: 1; }
+  70% { height: 26px; opacity: 1; }
+  92% { height: 10px; opacity: 0.8; }
+  100% { height: 4px; opacity: 0; }
+}
 .scroll-rod {
-  width: 100%; height: 54px; display: block; flex: none;
-  filter: drop-shadow(0 3px 5px rgba(28, 26, 23, 0.35));
+  width: 100%; height: 72px; display: block; flex: none;
+  filter: drop-shadow(0 4px 7px rgba(28, 26, 23, 0.4));
   z-index: 2;
 }
-.rod-top { margin-bottom: -10px; }
-.rod-bottom { margin-top: -10px; animation: rod-settle 0.7s cubic-bezier(0.34, 1.4, 0.64, 1); }
-@keyframes rod-settle {
-  from { transform: translateY(-10px); }
-  to { transform: translateY(0); }
-}
+.rod-top { margin-bottom: -16px; }
+.rod-bottom { margin-top: -16px; }
 .scroll-paper {
-  margin: 0 22px;             /* paper narrower than the rod — knobs stick out */
+  margin: 0 13%;              /* paper well inside the rod — finials stand proud */
   padding: var(--space-4) var(--space-4) var(--space-3);
   background:
     linear-gradient(90deg, rgba(28,26,23,0.06), transparent 3%, transparent 97%, rgba(28,26,23,0.06)),
@@ -254,13 +302,12 @@ body {
 .morph-wrap {
   position: relative; max-width: 340px; width: 100%; margin: 0 auto;
   aspect-ratio: 2 / 1;
-  border: 1px solid var(--border); border-radius: 4px;
-  background: rgba(255, 255, 255, 0.55);
-  box-shadow: 0 2px 12px rgba(28, 26, 23, 0.08);
+  border: 1px solid rgba(28, 26, 23, 0.1); border-radius: 4px;
   overflow: hidden;
 }
 .morph-wrap img.morph-src {
   position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  mix-blend-mode: multiply; /* white PNG ground melts into the washi */
   transition: opacity 2s ease, filter 2s ease;
 }
 .morph-wrap svg.morph-dst {
@@ -396,6 +443,31 @@ body {
 .archive-card .row { display: flex; gap: var(--space-1); margin-top: var(--space-1); }
 .archive-empty { color: var(--sumi-soft); font-style: italic; grid-column: 1/-1; text-align: center; }
 
+/* ── sound toggle ── */
+.sound-toggle {
+  position: fixed; bottom: 22px; right: 22px; z-index: 40;
+  width: 48px; height: 48px; border-radius: 50%;
+  border: 1px solid var(--border); background: rgba(255,255,255,0.6);
+  cursor: pointer; padding: 10px;
+  box-shadow: 0 2px 10px rgba(28,26,23,0.12);
+  transition: all 0.2s ease;
+}
+.sound-toggle:hover { border-color: var(--sumi); transform: translateY(-1px); }
+.sound-toggle:focus-visible { outline: 2px solid var(--vermillion); outline-offset: 2px; }
+.sound-toggle svg { width: 100%; height: 100%; display: block; }
+.sound-toggle .st-body { fill: var(--sumi); opacity: 0.8; }
+.sound-toggle .st-wave {
+  stroke: var(--sumi); stroke-width: 2.2; stroke-linecap: round; opacity: 0.65;
+  transition: opacity 0.2s ease;
+}
+.sound-toggle .st-slash {
+  stroke: var(--vermillion); stroke-width: 3; stroke-linecap: round;
+  stroke-dasharray: 32; stroke-dashoffset: 32;
+  transition: stroke-dashoffset 0.25s ease;
+}
+.sound-toggle.muted .st-wave { opacity: 0; }
+.sound-toggle.muted .st-slash { stroke-dashoffset: 0; }
+
 /* ── toast ── */
 .toast {
   position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
@@ -419,8 +491,11 @@ body {
   .mountains { animation: none; opacity: 1; }
   .thinking-enso path { animation: none; stroke-dashoffset: 0; }
   .morph-wrap img.morph-src, .morph-wrap svg.morph-dst path { transition: none !important; }
-  .rod-bottom { animation: none; }
   .chapter-divider circle { animation: none; opacity: 1; }
+  .mtn-far, .mtn-mid { animation: none; }
+  .scroll-stage.unrolling .scroll-paper,
+  .scroll-stage.unrolling .rod-bottom { animation: none; }
+  .scroll-stage.unrolling .scroll-body::after { display: none; }
 }
 
 @media (max-width: 640px) {

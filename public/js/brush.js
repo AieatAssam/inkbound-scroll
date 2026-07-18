@@ -22,10 +22,12 @@ function grain(x, y, i) {
 }
 
 export class Brush {
-  constructor(canvas, { onStroke } = {}) {
+  constructor(canvas, { onStroke, onStrokeStart, onStrokeEnd } = {}) {
     this.canvas = canvas;
     this.ctx = canvas.getContext("2d");
     this.onStroke = onStroke;
+    this.onStrokeStart = onStrokeStart;
+    this.onStrokeEnd = onStrokeEnd;
     this.strokes = [];
     this.current = null;
     this.ink = "sumi";
@@ -85,6 +87,7 @@ export class Brush {
     };
     // ink pooling where the brush first touches
     this._stampDab(p.x, p.y, max * 0.55, INKS[this.ink], 0.5, 0);
+    this.onStrokeStart?.();
   }
 
   _move(e) {
@@ -107,6 +110,7 @@ export class Brush {
 
   _up() {
     if (!this.current) return;
+    this.onStrokeEnd?.();
     const pts = this.current.points;
     if (pts.length > 1) {
       // tapered lift-off
