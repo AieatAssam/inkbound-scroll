@@ -318,6 +318,8 @@ body {
   fill: none; stroke-linecap: round; stroke-linejoin: round;
 }
 .morph-dst path:not([stroke]) { stroke: var(--sumi); }
+/* rough brush edges + soft bleed under bold strokes: painted, not plotted */
+svg.morph-dst, svg.scene-art { filter: url(#brush-rough); }
 /* while morphing: the sketch dissolves like ink in water */
 .morph-wrap.morphing img.morph-src { opacity: 0.14; filter: blur(2.5px) sepia(0.3); }
 /* after: original stays as a faint memory beneath the spirit's line art */

@@ -224,7 +224,7 @@ function handle(msg) {
       if (!fig.querySelector("svg.scene-art")) {
         const svg = sanitizeSvg(msg.svg, {
           className: "scene-art",
-          maxPaths: 20,
+          maxPaths: 24,
           defaultViewBox: "0 0 320 150",
         });
         if (svg) {
@@ -297,7 +297,7 @@ function appendScene(entry, idx, instant = false) {
   if (entry.scene_svg) {
     const svg = sanitizeSvg(entry.scene_svg, {
       className: "scene-art",
-      maxPaths: 20,
+      maxPaths: 24,
       defaultViewBox: "0 0 320 150",
     });
     if (!svg) return;

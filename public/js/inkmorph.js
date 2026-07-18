@@ -54,14 +54,72 @@ export function sanitizeSvg(src, {
     const np = document.createElementNS("http://www.w3.org/2000/svg", "path");
     np.setAttribute("d", d);
     const sw = parseFloat(p.getAttribute("stroke-width"));
-    np.setAttribute("stroke-width", Number.isFinite(sw) ? Math.min(Math.max(sw, 1.5), 7) : 3.5);
+    const width = Number.isFinite(sw) ? Math.min(Math.max(sw, 1.5), 7) : 3.5;
+    np.setAttribute("stroke-width", width);
     const stroke = (p.getAttribute("stroke") || "").toLowerCase().trim();
     if (SAFE_STROKES.has(stroke)) np.setAttribute("stroke", stroke);
+    // ink dilution: pale washes and half-tones survive sanitizing
+    const so = parseFloat(p.getAttribute("stroke-opacity"));
+    if (Number.isFinite(so) && so < 1) {
+      np.setAttribute("stroke-opacity", Math.min(Math.max(so, 0.15), 1));
+    }
+    // brushstroke order: paths sharing a group paint together
+    const grp = parseInt(p.getAttribute("data-group"), 10);
+    if (Number.isFinite(grp) && grp >= 0 && grp <= 60) np.dataset.group = grp;
+    // bold strokes get a soft bleed halo underneath — a loaded brush
+    if (width >= 3.5) {
+      const halo = np.cloneNode();
+      halo.setAttribute("class", "ink-halo");
+      halo.setAttribute("stroke-width", Math.min(width * 1.9, 10));
+      halo.setAttribute("stroke-opacity", "0.12");
+      svg.appendChild(halo);
+    }
     svg.appendChild(np);
     if (++kept >= maxPaths) break;
   }
   if (!kept) console.warn("inkmorph: model svg had no usable paths");
   return kept ? svg : null;
+}
+
+// Order paths into brushstroke groups: the model's data-group when present,
+// otherwise consecutive pairs. A halo always paints with its stroke.
+function strokeGroups(paths) {
+  const groups = new Map();
+  let fallback = 0;
+  for (const p of paths) {
+    let key = p.dataset.group;
+    if (key === undefined) {
+      if (p.classList.contains("ink-halo")) key = `f${Math.floor(fallback / 2)}`;
+      else key = `f${Math.floor(fallback++ / 2)}`;
+    } else {
+      key = `g${key}`;
+    }
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(p);
+  }
+  return [...groups.values()];
+}
+
+function prepareDash(paths) {
+  paths.forEach((p) => {
+    const len = p.getTotalLength ? p.getTotalLength() : 300;
+    p.style.strokeDasharray = len;
+    p.style.strokeDashoffset = len;
+  });
+}
+
+// Reveal brushstroke groups one gesture at a time; returns total duration.
+function paintByGroups(paths, { lead = 300, draw = 950, gap = 480 } = {}) {
+  const groups = strokeGroups(paths);
+  groups.forEach((group, gi) => {
+    group.forEach((p, i) => {
+      const jitter = i * 70; // strokes of one gesture land a breath apart
+      p.style.transition =
+        `stroke-dashoffset ${draw}ms cubic-bezier(0.65,0,0.35,1) ${lead + gi * gap + jitter}ms`;
+      p.style.strokeDashoffset = 0;
+    });
+  });
+  return lead + groups.length * gap + draw;
 }
 
 // Animate a scene panorama: strokes paint themselves in layer order, then
@@ -72,21 +130,10 @@ export function playScene(svg, { instant = false } = {}) {
     svg.classList.add("scene-alive");
     return;
   }
-  paths.forEach((p) => {
-    const len = p.getTotalLength ? p.getTotalLength() : 300;
-    p.style.strokeDasharray = len;
-    p.style.strokeDashoffset = len;
-  });
-  const STAGGER = 220;
-  const DRAW = 1100;
+  prepareDash(paths);
   requestAnimationFrame(() => {
-    paths.forEach((p, i) => {
-      p.style.transition =
-        `stroke-dashoffset ${DRAW}ms cubic-bezier(0.65,0,0.35,1) ${300 + i * STAGGER}ms`;
-      p.style.strokeDashoffset = 0;
-    });
-    setTimeout(() => svg.classList.add("scene-alive"),
-      300 + paths.length * STAGGER + DRAW);
+    const total = paintByGroups(paths, { lead: 300, draw: 1050, gap: 600 });
+    setTimeout(() => svg.classList.add("scene-alive"), total);
   });
 }
 
@@ -102,23 +149,10 @@ export function playMorph(wrap, { instant = false } = {}) {
     return;
   }
 
-  // prepare stroke draw-in
-  paths.forEach((p) => {
-    const len = p.getTotalLength ? p.getTotalLength() : 300;
-    p.style.strokeDasharray = len;
-    p.style.strokeDashoffset = len;
-  });
-
-  const STAGGER = 260;
-  const DRAW = 900;
-
+  prepareDash(paths);
   requestAnimationFrame(() => {
     wrap.classList.add("morphing");           // img starts dissolving (css)
-    paths.forEach((p, i) => {
-      p.style.transition = `stroke-dashoffset ${DRAW}ms cubic-bezier(0.65,0,0.35,1) ${400 + i * STAGGER}ms`;
-      p.style.strokeDashoffset = 0;
-    });
-    const total = 400 + paths.length * STAGGER + DRAW;
+    const total = paintByGroups(paths, { lead: 400, draw: 850, gap: 520 });
     setTimeout(() => wrap.classList.add("morphed"), total);
     if (img) img.style.transitionDuration = `${Math.min(total, 2600)}ms`;
   });

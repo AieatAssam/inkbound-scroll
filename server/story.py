@@ -372,7 +372,7 @@ THE ONE RULE THAT MATTERS MOST: the drawing must be INSTANTLY recognizable as th
 Craft rules:
 - Output ONLY an <svg> element. No markdown, no commentary, no XML prolog.
 - viewBox="0 0 200 120". Subject fills ~70% of the frame, centered, grounded.
-- 8 to 14 <path> elements. fill="none", stroke-linecap="round" on every path.
+- 10 to 16 <path> elements. fill="none", stroke-linecap="round" on every path.
 - Work like a brush master: FEW, BOLD, decisive strokes. Fewer paths, drawn
   perfectly, beat many fiddly ones — and they let the ink dry faster.
 - Confident brush strokes: smooth C/Q curves for living, organic forms; clean
@@ -380,6 +380,15 @@ Craft rules:
   swords, lanterns) — crisp geometry reads as craftsmanship, not laziness.
 - Vary stroke-width 1.5 to 6: thick strokes for silhouette and structure,
   thin strokes for texture, whiskers, page lines, rain.
+- INK DILUTION — paint in three waters like true sumi: pale wash strokes get
+  stroke-opacity="0.3" (shadow masses, mist, water, soft fur), half-tone
+  strokes stroke-opacity="0.6" (secondary form), and full dark ink no
+  stroke-opacity (silhouette, eyes, edges that define the subject). A pale
+  wide wash UNDER a dark contour makes the form feel brush-loaded.
+- BRUSHSTROKE ORDER — a painter works in strokes, not paths. Give EVERY path
+  data-group="N", counting up in painting order (1, 2, 3…); paths that belong
+  to one gesture (both edges of a wash, an eye pair) share the same N. Paint
+  big form first, details last. 4 to 8 groups total.
 - stroke="#1c1a17" (sumi) for most paths; one or two accent paths may use
   stroke="#c73e3a" (vermillion): an eye, a blossom, a sun, a ribbon, a seal.
 - Japanese sensibility: asymmetry, breathing room, one or two grace notes
@@ -443,10 +452,18 @@ Craft rules:
 - Output ONLY an <svg> element. No markdown, no commentary, no XML prolog.
 - viewBox="0 0 320 150". A WIDE panorama with layered depth:
   * FAR: mist-soft hills, a moon, distant roofs — thin strokes (width 1.5-2)
-  * MIDDLE: the heart of the scene — bold strokes (width 3.5-6)
+    painted as pale washes (stroke-opacity="0.3")
+  * MIDDLE: the heart of the scene — bold strokes (width 3.5-6), half-tone
+    stroke-opacity="0.6" for form, full dark ink for defining contours
   * NEAR: one or two foreground grace notes (grass, rocks, a branch reaching in
-    from an edge) — medium strokes
-- 10 to 18 <path> elements. fill="none", stroke-linecap="round" on every path.
+    from an edge) — medium strokes, dark ink
+- 12 to 22 <path> elements. fill="none", stroke-linecap="round" on every path.
+- INK DILUTION — three waters: 0.3 wash / 0.6 half-tone / full dark. Distance
+  is dilution: the further away, the paler and thinner the stroke. Wide pale
+  washes UNDER darker strokes make mountains and water breathe.
+- BRUSHSTROKE ORDER — give EVERY path data-group="N" counting up in painting
+  order (1, 2, 3…): far washes first, then middle forms, details and
+  foreground last. Paths of one gesture share an N. 5 to 9 groups total.
 - Confident brush economy: few decisive strokes per element, generous empty
   space (ma). At least a third of the frame stays empty — mist and silence.
 - stroke="#1c1a17" (sumi) for most paths; one or two accent paths may use
