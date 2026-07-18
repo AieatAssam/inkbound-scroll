@@ -257,7 +257,7 @@ function renderHistory() {
     if (entry.kind) appendContribution(entry, true);
     for (const p of entry.paragraphs) appendParagraph(p, true);
   }
-  scrollDown();
+  scrollDown(true);
 }
 
 function appendParagraph(text, instant = false) {
@@ -353,8 +353,13 @@ function unlockPanels() {
   $("btn-submit-write").disabled = false;
 }
 
-function scrollDown() {
+function scrollDown(force = false) {
   const area = $("scroll-area");
+  // follow the story only while the reader is already at the unrolling edge;
+  // if they scrolled up to read, never yank them back down
+  const nearBottom =
+    area.scrollHeight - area.scrollTop - area.clientHeight < 160;
+  if (!force && !nearBottom) return;
   requestAnimationFrame(() => (area.scrollTop = area.scrollHeight));
 }
 
