@@ -27,7 +27,7 @@ SETTINGS = [
     "a paper town that folds itself shut every night",
     "an island where the tide brings letters instead of shells",
     "a bamboo forest that whispers yesterday's conversations",
-    "a lighthouse that guides spirits instead of ships",
+    "a night market lit by fireflies who dream of being stars",
     "the last tea house before the edge of the painted world",
     "a valley where fallen stars are farmed like rice",
     "a castle made entirely of winter",
@@ -79,7 +79,8 @@ Rules:
 {voice_rule}
 - Players contribute in two ways: DRAWING with an ink brush, or WRITING a few words. Whatever they contribute becomes real in the story. NEVER say a contribution is wrong or bad — interpret generously and weave it in creatively. A potato can save the day.
 - Contributions persist: reference earlier drawings and writings when it delights.
-- Keep a hidden story spine but let player contributions derail and reshape it. Adjust the remaining beats each turn.
+- THE CONTRIBUTION IS THE STEERING WHEEL. Keep a hidden story spine, but it is only your current guess — the players' newest drawing or words OUTRANK it. Every contribution must change the story's direction in a way the players can feel: it should reshape the next beat and usually bend where the whole tale is heading. If the contribution points somewhere the spine didn't plan, the spine loses — rewrite the remaining beats around what the players made. A contribution must never be a cameo, a mascot, or a passing mention; make it the pivot the chapter turns on.
+- Never set the story in or around a lighthouse.
 - Each turn you request the NEXT contribution as {"kind": "draw"|"write", "prompt": "..."}.
   * "draw" prompts are open-ended invitations ("draw something that could calm the storm"), never prescriptive ("draw a boat").
   * "write" prompts ask for a few words only: a name for someone just met, a wish, one line of a spell or haiku, words shouted into the wind. Use "write" sparingly — roughly one turn in three, at moments where words carry weight.
@@ -112,7 +113,7 @@ TURN_SCHEMA_HINT = """{
   "is_ending": false,
   "story_state": {
     "summary": "string — updated rolling summary",
-    "spine": ["updated remaining beats"],
+    "spine": ["remaining beats REWRITTEN around the newest contribution"],
     "characters": ["updated list incl. the new contribution"],
     "mood": "string"
   }
@@ -318,8 +319,9 @@ async def start_story(config: dict) -> dict:
 
 async def resolve_turn(story_state: dict, turn: int, total_turns: int,
                        contribution: dict, want_write: bool = False,
-                       voice: str = "prose") -> dict:
-    """contribution: {"kind": "draw", "image": dataURL} or {"kind": "write", "text": str}"""
+                       voice: str = "prose", full_story: str = "") -> dict:
+    """contribution: {"kind": "draw", "image": dataURL} or {"kind": "write", "text": str}
+    full_story: the complete narration + contributions so far, verbatim."""
     pacing = ("This is the FINAL contribution of the scroll. You MUST set is_ending to true "
               "and request to null. Weave this contribution into a satisfying, complete ending "
               "— resolve the trouble and give the final paragraph real closure.") \
@@ -331,10 +333,18 @@ async def resolve_turn(story_state: dict, turn: int, total_turns: int,
     variety = ("For your NEXT request, choose kind \"write\" — ask the players for a few "
                "weighty words (a name, a wish, a spell line, words called into the wind).\n") \
         if (want_write and turn < total_turns) else ""
+    story_so_far = ""
+    if full_story:
+        # keep the tail if a long epic ever overflows — the summary covers the rest
+        text_block = full_story[-14000:]
+        story_so_far = f"THE STORY SO FAR (verbatim):\n{text_block}\n\n"
     base_text = (
+        f"{story_so_far}"
         f"Current story state:\n{json.dumps(story_state, ensure_ascii=False)}\n\n"
         f"{pacing}\n{variety}"
-        f"Weave the players' contribution into the story generously and update the state.\n"
+        f"Weave the players' contribution into the story so it DECIDES where the tale "
+        f"goes next — rewrite the remaining spine around it, don't just nod to it. "
+        f"Stay consistent with the story so far, and update the state.\n"
         f"If the story ends this turn, set is_ending true and request null, and make the "
         f"final paragraph a proper ending.\n"
         f"Respond with JSON exactly in this shape:\n{TURN_SCHEMA_HINT}"

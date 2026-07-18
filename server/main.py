@@ -74,6 +74,18 @@ async def send(ws: WebSocket, msg: dict):
     await ws.send_text(json.dumps(msg))
 
 
+def full_story_text(room: "Room") -> str:
+    """The whole scroll as the players have read it, contributions included."""
+    parts = []
+    for entry in room.history:
+        if entry.get("kind") == "draw":
+            parts.append(f"[The players drew: {entry.get('recognition', 'something')}]")
+        elif entry.get("kind") == "write":
+            parts.append(f"[The players wrote: \"{entry.get('text', '')}\"]")
+        parts.extend(entry.get("paragraphs", []))
+    return "\n\n".join(parts)
+
+
 async def finish_scene(room: "Room", index: int, description: str, mood: str):
     """Paint the key-moment panorama in the background and push it when done."""
     try:
@@ -197,7 +209,8 @@ async def ws_endpoint(ws: WebSocket):
                     result = await story.resolve_turn(
                         room.story_state, room.turn, room.total_turns, contribution,
                         want_write=want_write,
-                        voice=room.config.get("voice", "prose"))
+                        voice=room.config.get("voice", "prose"),
+                        full_story=full_story_text(room))
                     room.story_state = result["story_state"]
                     room.last_request = result.get("request")
                     if room.last_request:
