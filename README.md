@@ -95,6 +95,7 @@ license. Attribution is not required by CC0 but is given with thanks:
 | `public/audio/pen-writing.mp3` | [Writing with Fountain Pen Nib](https://freesound.org/people/black_trillium/sounds/397282/) | black_trillium |
 | `public/audio/brush-stroke.mp3` | [Underlining Stroke on Paper](https://freesound.org/people/zembacraftworks/sounds/428338/) | zembacraftworks |
 | `public/audio/scroll-unroll.mp3` | [Unrolling Scroll](https://freesound.org/people/spookymodem/sounds/202107/) | spookymodem |
+| `public/audio/scene-paint.mp3` | [painting_1.aif](https://freesound.org/people/ssalo/sounds/482891/) | ssalo |
 
 ## Texture credits
 

@@ -128,13 +128,16 @@ export function playScene(svg, { instant = false } = {}) {
   const paths = [...svg.querySelectorAll("path")];
   if (instant || matchMedia("(prefers-reduced-motion: reduce)").matches) {
     svg.classList.add("scene-alive");
-    return;
+    return 0;
   }
+  const opts = { lead: 300, draw: 1050, gap: 600 };
+  const total = opts.lead + strokeGroups(paths).length * opts.gap + opts.draw;
   prepareDash(paths);
   requestAnimationFrame(() => {
-    const total = paintByGroups(paths, { lead: 300, draw: 1050, gap: 600 });
+    paintByGroups(paths, opts);
     setTimeout(() => svg.classList.add("scene-alive"), total);
   });
+  return total;
 }
 
 // Animate: player drawing dissolves while the spirit's line art draws itself.

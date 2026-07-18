@@ -6,6 +6,7 @@ const FILES = {
   pen: "audio/pen-writing.mp3",       // long take, looped while text appears
   brush: "audio/brush-stroke.mp3",    // single stroke, retriggered per gesture
   unroll: "audio/scroll-unroll.mp3",  // played once when the scroll opens
+  paint: "audio/scene-paint.mp3",     // wet brush, looped while a scene paints
 };
 
 const MUTE_KEY = "inkbound-muted";
@@ -17,6 +18,8 @@ class ScrollAudio {
     this.buffers = {};
     this.penNode = null;   // {src, gain}
     this.brushNode = null; // {src, gain}
+    this.paintNode = null; // {src, gain}
+    this._paintTimer = null;
     this.muted = localStorage.getItem(MUTE_KEY) === "1";
     this._loading = null;
   }
@@ -134,6 +137,31 @@ class ScrollAudio {
   brushStop() {
     this._fadeStop(this.brushNode, 0.12);
     this.brushNode = null;
+  }
+
+  /** Wet brush on paper while the spirit paints a scene; stops itself. */
+  scenePaint(durationMs) {
+    if (!this.ensure() || !durationMs) return;
+    const go = () => {
+      if (!this.buffers.paint) return;
+      this.paintStop();
+      const dur = this.buffers.paint.duration;
+      this.paintNode = this._play("paint", {
+        gain: 0.5,
+        loop: true,
+        offset: Math.random() * Math.max(0, dur - 6),
+        fadeIn: 0.35,
+      });
+      this._paintTimer = setTimeout(() => this.paintStop(), durationMs);
+    };
+    this.buffers.paint ? go() : this._loading?.then(go);
+  }
+
+  paintStop() {
+    clearTimeout(this._paintTimer);
+    this._paintTimer = null;
+    this._fadeStop(this.paintNode, 0.6);
+    this.paintNode = null;
   }
 }
 

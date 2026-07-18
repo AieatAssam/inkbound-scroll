@@ -229,7 +229,7 @@ function handle(msg) {
         });
         if (svg) {
           fig.appendChild(svg);
-          playScene(svg);
+          audio.scenePaint(playScene(svg));
         } else {
           fig.remove();
         }
@@ -303,7 +303,8 @@ function appendScene(entry, idx, instant = false) {
     if (!svg) return;
     fig.appendChild(svg);
     flow.appendChild(fig);
-    playScene(svg, { instant });
+    const dur = playScene(svg, { instant });
+    if (dur) audio.scenePaint(dur);
   } else if (!instant) {
     fig.classList.add("awaiting-scene"); // painting arrives async
     flow.appendChild(fig);
@@ -445,6 +446,7 @@ function resetGame() {
   unrolled = false;
   audio.penStop();
   audio.brushStop();
+  audio.paintStop();
 }
 
 // ── lobby actions ──
