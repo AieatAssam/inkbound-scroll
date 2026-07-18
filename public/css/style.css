@@ -520,6 +520,10 @@ svg.morph-dst, svg.scene-art { filter: url(#brush-rough); }
 
 .hidden { display: none !important; }
 
+/* no-database mode: persistence controls do not exist */
+body.no-persist #btn-archive,
+body.no-persist #btn-save-scroll { display: none !important; }
+
 @media (prefers-reduced-motion: reduce) {
   .story-flow p.story-p, .story-flow .drawn-figure, .story-flow .written-figure {
     animation: none; opacity: 1; transform: none; filter: none;

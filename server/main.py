@@ -10,12 +10,23 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect  # noqa: E402
+from contextlib import asynccontextmanager  # noqa: E402
+
+from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect  # noqa: E402
 from fastapi.staticfiles import StaticFiles  # noqa: E402
+from pydantic import BaseModel  # noqa: E402
 
-from . import story  # noqa: E402
+from . import db, story  # noqa: E402
 
-app = FastAPI(title="Inkbound Scroll")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await db.init()
+    yield
+    await db.close()
+
+
+app = FastAPI(title="Inkbound Scroll", lifespan=lifespan)
 
 PUBLIC = Path(__file__).resolve().parent.parent / "public"
 
@@ -266,6 +277,42 @@ async def ws_endpoint(ws: WebSocket):
             await room.broadcast({"type": "players", "count": len(room.sockets)})
             if not room.sockets:
                 rooms.pop(room.code, None)
+
+
+# ── scroll archive API (postgres mode only) ──
+class ScrollIn(BaseModel):
+    title: str = ""
+    history: list
+
+
+@app.get("/api/config")
+async def get_config():
+    return {"persistence": db.enabled()}
+
+
+@app.post("/api/scrolls")
+async def api_save_scroll(scroll: ScrollIn):
+    if not db.enabled():
+        raise HTTPException(404, "persistence is not enabled")
+    title = (scroll.title or "Untitled Scroll").strip()[:200]
+    if not isinstance(scroll.history, list) or not scroll.history:
+        raise HTTPException(422, "history must be a non-empty list")
+    return await db.save_scroll(title, scroll.history)
+
+
+@app.get("/api/scrolls")
+async def api_list_scrolls():
+    if not db.enabled():
+        raise HTTPException(404, "persistence is not enabled")
+    return await db.list_scrolls()
+
+
+@app.delete("/api/scrolls/{scroll_id}")
+async def api_delete_scroll(scroll_id: int):
+    if not db.enabled():
+        raise HTTPException(404, "persistence is not enabled")
+    await db.delete_scroll(scroll_id)
+    return {"ok": True}
 
 
 @app.middleware("http")

@@ -6,6 +6,14 @@ import { audio } from "./audio.js";
 
 const $ = (id) => document.getElementById(id);
 
+// ── persistence mode ──
+// With no database configured, every keep/browse control disappears;
+// the PDF keepsake remains available either way.
+fetch("/api/config")
+  .then((r) => r.json())
+  .then((c) => document.body.classList.toggle("no-persist", !c.persistence))
+  .catch(() => document.body.classList.add("no-persist"));
+
 // ── state ──
 let ws = null;
 let history = [];       // [{paragraphs, recognition?, kind?, drawing?, text?}]
@@ -501,9 +509,13 @@ function submitWrite() {
 
 // ── ending actions ──
 $("btn-save-scroll").onclick = async () => {
-  await saveScroll({ title: scrollTitle, history });
-  toast("Scroll kept. Find it under Finished Scrolls.");
-  $("btn-save-scroll").disabled = true;
+  try {
+    await saveScroll({ title: scrollTitle, history });
+    toast("Scroll kept. Find it under Finished Scrolls.");
+    $("btn-save-scroll").disabled = true;
+  } catch {
+    toast("The archive is unreachable — the scroll was not kept.");
+  }
 };
 
 $("btn-download-pdf").onclick = () =>
@@ -523,7 +535,13 @@ $("btn-archive-back").onclick = () => show("lobby");
 
 async function renderArchive() {
   const list = $("archive-list");
-  const scrolls = await listScrolls();
+  let scrolls = [];
+  try {
+    scrolls = await listScrolls();
+  } catch {
+    list.innerHTML = `<p class="archive-empty">The archive is unreachable.</p>`;
+    return;
+  }
   if (!scrolls.length) {
     list.innerHTML = `<p class="archive-empty">No finished scrolls yet. Go make a story.</p>`;
     return;

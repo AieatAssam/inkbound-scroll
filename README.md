@@ -22,8 +22,13 @@ randomized story that adapts to the drawings.
   (fate / gentle / funny / mysterious / brave / bittersweet), optional player
   seed idea; otherwise a 3-part randomized seed (setting × trouble × presence).
 - **Multiplayer** — 4-letter room codes; strokes sync live over websockets.
-- **Keepsakes** — finished scrolls save to the browser (IndexedDB) and export
-  as a PDF with all drawings and narration.
+- **Keepsakes** — with `DATABASE_URL` set, finished scrolls persist to
+  Postgres (save / browse / delete via a small REST API); without it, no
+  persistence controls exist at all. Either way every scroll exports as a
+  PDF rendered as the scroll itself: weathered wall, parchment column,
+  walnut rods and brocade, the story's own fonts (Caveat + Yomogi embedded),
+  players' ink extracted onto the parchment, the spirit's line art and
+  scene paintings, and a closing 終 seal.
 - **Sound & motion** — the scroll unfurls with a heavy-paper sound when a tale
   begins, a fountain-pen nib scratches while narration appears, and the brush
   drags audibly (with slight pitch variation) while anyone draws. Mute toggle
@@ -47,6 +52,7 @@ join with the room code.
 | env var | default | notes |
 |---|---|---|
 | `OPENROUTER_API_KEY` | — | required |
+| `DATABASE_URL` | — | optional; when set (e.g. `postgresql://localhost/inkbound`), finished scrolls can be kept in Postgres and browsed under "Finished Scrolls". When unset the game runs persistence-free: those controls disappear entirely and only the PDF keepsake remains. |
 | `OPENROUTER_MODEL` | `google/gemini-2.5-flash` | any vision-capable OpenRouter model |
 | `OPENROUTER_SVG_MODEL` | `anthropic/claude-sonnet-4.5` | line-art model; `anthropic/claude-haiku-4.5` is the faster budget option |
 
@@ -96,6 +102,14 @@ license. Attribution is not required by CC0 but is given with thanks:
 | `public/audio/brush-stroke.mp3` | [Underlining Stroke on Paper](https://freesound.org/people/zembacraftworks/sounds/428338/) | zembacraftworks |
 | `public/audio/scroll-unroll.mp3` | [Unrolling Scroll](https://freesound.org/people/spookymodem/sounds/202107/) | spookymodem |
 | `public/audio/scene-paint.mp3` | [painting_1.aif](https://freesound.org/people/ssalo/sounds/482891/) | ssalo |
+
+## Font credits
+
+`public/fonts/` bundles TTF instances of
+[Caveat](https://fonts.google.com/specimen/Caveat) (© Impallari Type) and
+[Yomogi](https://fonts.google.com/specimen/Yomogi) (© Satsuyako), both under
+the [SIL Open Font License 1.1](https://openfontlicense.org/), embedded into
+exported PDFs.
 
 ## Texture credits
 
