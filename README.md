@@ -99,8 +99,11 @@ license. Attribution is not required by CC0 but is given with thanks:
 
 ## Texture credits
 
-The scroll rod and finials are textured with the photographic walnut material
-[Wood 027](https://ambientcg.com/view?id=Wood027) from
-[ambientCG](https://ambientcg.com), licensed
-[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)
-(crops stored as `public/img/wood-rod.jpg` and `public/img/wood-knob.jpg`).
+All photographic textures are from [ambientCG](https://ambientcg.com),
+licensed [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/):
+
+| file | material | used for |
+|---|---|---|
+| `public/img/wood-rod.jpg`, `public/img/wood-knob.jpg` | [Wood 027](https://ambientcg.com/view?id=Wood027) | scroll rod and finials |
+| `public/img/texture-wall.jpg` | [Plaster 004](https://ambientcg.com/view?id=Plaster004) | weathered gallery-wall background |
+| `public/img/texture-paper.jpg` | [Paper 005](https://ambientcg.com/view?id=Paper005) | aged papyrus scroll surface |

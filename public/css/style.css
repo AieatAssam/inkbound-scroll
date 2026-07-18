@@ -4,6 +4,8 @@
 :root {
   --washi: #f5f0e6;
   --washi-deep: #ede5d3;
+  --wall: #e4e1d8;          /* weathered gallery stone — the room the scroll hangs in */
+  --paper: #f4ebd3;         /* aged papyrus */
   --sumi: #1c1a17;
   --sumi-soft: #45403a;
   --vermillion: #c73e3a;
@@ -24,12 +26,13 @@ body {
   font-family: var(--sans);
   font-weight: 300;
   color: var(--sumi);
-  background-color: var(--washi);
-  /* washi paper grain */
+  /* weathered plaster wall (CC0 tile, ambientCG Plaster004) tinted stone */
+  background-color: var(--wall);
   background-image:
-    radial-gradient(ellipse at 20% 10%, rgba(176,141,62,0.05), transparent 50%),
-    radial-gradient(ellipse at 80% 90%, rgba(199,62,58,0.04), transparent 50%),
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix values='0 0 0 0 0.11 0 0 0 0 0.10 0 0 0 0 0.09 0 0 0 0.045 0'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E");
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,0.3), transparent 60%),
+    linear-gradient(rgba(228,225,216,0.87), rgba(228,225,216,0.87)),
+    url("../img/texture-wall.jpg");
+  background-size: auto, auto, 460px;
   min-height: 100vh;
   line-height: 1.7;
 }
@@ -183,7 +186,7 @@ body {
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 5;
-  background: color-mix(in srgb, var(--washi) 88%, transparent);
+  background: color-mix(in srgb, var(--wall) 88%, transparent);
   backdrop-filter: blur(6px);
 }
 .scroll-title { font-family: var(--serif); font-size: 1.25rem; font-weight: 600; }
@@ -253,13 +256,15 @@ body {
 .scroll-paper {
   margin: 0 13%;              /* paper well inside the rod — finials stand proud */
   padding: var(--space-4) var(--space-4) var(--space-3);
+  /* aged papyrus: crumpled-paper tile (CC0, ambientCG Paper005) under a warm veil */
   background:
     linear-gradient(90deg, rgba(28,26,23,0.06), transparent 3%, transparent 97%, rgba(28,26,23,0.06)),
     linear-gradient(180deg, rgba(28,26,23,0.10), rgba(28,26,23,0) 26px),
     linear-gradient(0deg, rgba(28,26,23,0.10), rgba(28,26,23,0) 26px),
-    radial-gradient(ellipse at 30% 20%, rgba(176,141,62,0.05), transparent 60%),
-    #faf6ec;
-  background-blend-mode: multiply, multiply, multiply, normal, normal;
+    linear-gradient(rgba(246,238,216,0.84), rgba(246,238,216,0.84)),
+    url("../img/texture-paper.jpg") center / 380px,
+    var(--paper);
+  background-blend-mode: multiply, multiply, multiply, normal, normal, normal;
   box-shadow:
     0 10px 34px rgba(28, 26, 23, 0.14),
     inset 0 0 60px rgba(176, 141, 62, 0.07);
