@@ -5,6 +5,14 @@ Collaborative sumi-e drawing story game. An LLM narrates an evolving emakimono
 they draw becomes part of the tale. Fully dynamic — every scroll is a new,
 randomized story that adapts to the drawings.
 
+<p align="center">
+  <img src="docs/screenshots/lobby.jpg" width="49%" alt="Lobby: length, tone, and prose/poem voice options on a hand-drawn scroll UI">
+  <img src="docs/screenshots/poem-narration.jpg" width="49%" alt="A story narrated as free verse on the unrolled scroll">
+  <br>
+  <img src="docs/screenshots/brush-drawing.jpg" width="49%" alt="Drawing a companion with the sumi-e ink brush">
+  <img src="docs/screenshots/ink-morph.jpg" width="49%" alt="The ink spirit's line-art scene painting itself in over the player's sketch">
+</p>
+
 ## Features
 
 - **Dynamic story engine** — LLM generates a fresh story seed each scroll and
@@ -35,26 +43,100 @@ randomized story that adapts to the drawings.
   bottom-right, remembered across visits; all motion respects
   `prefers-reduced-motion`.
 
-## Run
+## Quick start (local)
+
+Requires **Python 3.10+** and an [OpenRouter](https://openrouter.ai/keys) API key.
 
 ```bash
+git clone https://github.com/AieatAssam/inkbound-scroll.git
+cd inkbound-scroll
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
-cp .env.example .env   # add your OPENROUTER_API_KEY
+cp .env.example .env         # then edit .env and paste your OPENROUTER_API_KEY
 .venv/bin/uvicorn server.main:app --port 8000
 ```
 
 Open http://localhost:8000 — one player clicks **Begin a New Scroll**, friends
-join with the room code.
+join with the room code. `.env` is git-ignored; never commit it or paste a
+real key into an issue/PR.
+
+By default no database is configured, so the game runs **persistence-free**:
+no "Keep This Scroll" or "Finished Scrolls" controls exist at all — every
+scroll can still be exported as a PDF. See [Persistence](#persistence-optional)
+below to enable saving scrolls server-side.
 
 ## Config
 
-| env var | default | notes |
-|---|---|---|
-| `OPENROUTER_API_KEY` | — | required |
-| `DATABASE_URL` | — | optional; when set (e.g. `postgresql://localhost/inkbound`), finished scrolls can be kept in Postgres and browsed under "Finished Scrolls". When unset the game runs persistence-free: those controls disappear entirely and only the PDF keepsake remains. |
-| `OPENROUTER_MODEL` | `google/gemini-2.5-flash` | any vision-capable OpenRouter model |
-| `OPENROUTER_SVG_MODEL` | `anthropic/claude-sonnet-4.5` | line-art model; `anthropic/claude-haiku-4.5` is the faster budget option |
+| env var | required | default | notes |
+|---|---|---|---|
+| `OPENROUTER_API_KEY` | **yes** | — | get one at [openrouter.ai/keys](https://openrouter.ai/keys); story generation and drawing recognition fail without it |
+| `DATABASE_URL` | no | — | optional; when set (e.g. `postgresql://localhost/inkbound`), finished scrolls persist to Postgres and can be browsed under "Finished Scrolls". When unset the game runs persistence-free — see above. |
+| `OPENROUTER_MODEL` | no | `google/gemini-2.5-flash` | any vision-capable OpenRouter model |
+| `OPENROUTER_SVG_MODEL` | no | `anthropic/claude-sonnet-4.5` | line-art model; `anthropic/claude-haiku-4.5` is the faster budget option |
+
+## Persistence (optional)
+
+Without `DATABASE_URL`, nothing is stored server-side and no such controls
+appear in the UI — the only way to keep a scroll is the PDF download.
+
+To enable saving finished scrolls to Postgres:
+
+```bash
+# 1. create a database (adjust for your Postgres setup)
+createdb inkbound
+
+# 2. point the app at it
+echo 'DATABASE_URL=postgresql://localhost/inkbound' >> .env
+
+# 3. run as usual — the scrolls table is created automatically on startup
+.venv/bin/uvicorn server.main:app --port 8000
+```
+
+The schema is a single `scrolls` table (id, title, history JSONB, saved_at);
+`server/db.py` creates it with `CREATE TABLE IF NOT EXISTS` on every startup,
+so there is no separate migration step. Scrolls are exposed through a small
+REST API (`GET/POST /api/scrolls`, `DELETE /api/scrolls/{id}`) that the
+frontend calls directly — point `DATABASE_URL` at any reachable Postgres
+instance (local, Docker, or a managed service like Supabase/RDS/Neon) and it
+works the same way.
+
+## Deploying
+
+The app is a single FastAPI process serving both the API/websocket and the
+static frontend (`server/main.py` mounts `public/` directly) — there is no
+separate build step or frontend bundler.
+
+**Any host that runs a long-lived Python process works** (a plain VM,
+Fly.io, Railway, Render, etc.) — **do not use a serverless/functions
+platform**: the game holds live WebSocket connections per room, which
+serverless request-response models don't support.
+
+Minimal production setup:
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+export OPENROUTER_API_KEY=sk-or-...
+export DATABASE_URL=postgresql://...   # optional, see above
+.venv/bin/uvicorn server.main:app --host 0.0.0.0 --port 8000 --workers 1
+```
+
+Notes:
+- **Keep `--workers 1`** (or use a single instance) unless you also move
+  in-memory room state (`server/main.py`'s `rooms` dict) into shared storage
+  — rooms currently live in one process's memory, so a second worker or
+  a second instance behind a load balancer would split players into
+  different rooms with the same code.
+- Put a reverse proxy (nginx, Caddy, or your platform's built-in one) in
+  front for TLS; make sure it's configured to forward WebSocket upgrades
+  (`Upgrade`/`Connection` headers) to `/ws`, not just plain HTTP.
+- Set `OPENROUTER_API_KEY` (and `DATABASE_URL`, if used) as the platform's
+  secret/environment variable mechanism — never bake real keys into the
+  image or repo. `.env` is for local development only and is git-ignored.
+- Static assets (`public/`) are served with `Cache-Control: no-cache` by
+  design (see `no_cache_static` in `server/main.py`) so frontend fixes ship
+  immediately; fine for this app's scale, but put a CDN in front if you
+  expect heavy traffic.
 
 ## Choosing a model
 
@@ -83,11 +165,15 @@ subjects, weaker on complex creatures).
 ## Layout
 
 ```
-server/main.py    FastAPI app: static files + websocket rooms
+server/main.py    FastAPI app: static files + websocket rooms + REST archive API
 server/story.py   OpenRouter calls, prompts, JSON contract
+server/db.py      optional Postgres persistence (asyncpg), no-op if DATABASE_URL unset
 public/           vanilla JS frontend (brush, story flow, PDF, archive, audio)
 public/audio/     CC0 sound effects (see Audio credits)
+public/fonts/     embedded TTFs for PDF export (see Font credits)
+public/img/       CC0 textures (see Texture credits)
 design-system/    generated design tokens (ui-ux-pro-max)
+docs/screenshots/ images used in this README
 ```
 
 ## Audio credits
@@ -120,3 +206,8 @@ All textures are [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/):
 | `public/img/wood-rod.jpg`, `public/img/wood-knob.jpg` | [Wood 027](https://ambientcg.com/view?id=Wood027) (ambientCG) | scroll rod and finials |
 | `public/img/texture-wall.jpg` | [Plaster 004](https://ambientcg.com/view?id=Plaster004) (ambientCG) | weathered gallery-wall background |
 | `public/img/texture-paper.jpg` | [Parchement Textures](https://opengameart.org/content/parchement-textures) by VWolfdog (OpenGameArt), mirror-tiled here for seamlessness | aged parchment scroll surface |
+
+## License
+
+[MIT](LICENSE) for the game code. Bundled fonts, textures, and audio keep
+their own licenses (CC0 / SIL OFL) — see the credit tables above.
