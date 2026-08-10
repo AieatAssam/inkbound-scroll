@@ -17,6 +17,7 @@ from fastapi.staticfiles import StaticFiles  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 from . import db, story  # noqa: E402
+from .turns import is_current_entry  # noqa: E402
 
 
 @asynccontextmanager
@@ -105,6 +106,8 @@ async def finish_scene(room: "Room", index: int, description: str, mood: str):
         svg = ""
     if 0 <= index < len(room.history):
         room.history[index]["scene_svg"] = svg
+    if not is_current_entry(room, index):
+        return
     await room.broadcast({"type": "scene_svg", "index": index, "svg": svg})
 
 
@@ -116,10 +119,13 @@ async def finish_svg(room: "Room", index: int, svg_task: "asyncio.Task[str]"):
         svg = ""
     if not svg:
         # tell clients to stop holding the narration for this drawing
-        await room.broadcast({"type": "morph_svg", "index": index, "svg": ""})
+        if is_current_entry(room, index):
+            await room.broadcast({"type": "morph_svg", "index": index, "svg": ""})
         return
     if 0 <= index < len(room.history):
         room.history[index]["svg"] = svg
+    if not is_current_entry(room, index):
+        return
     await room.broadcast({"type": "morph_svg", "index": index, "svg": svg})
 
 

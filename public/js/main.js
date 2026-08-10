@@ -201,6 +201,7 @@ function handle(msg) {
 
     case "morph_svg": {
       if (history[msg.index]) history[msg.index].svg = msg.svg;
+      if (msg.index !== history.length - 1) break;
       const wrap = flow.querySelector(`.morph-wrap[data-idx="${msg.index}"]`);
       wrap?.classList.remove("awaiting");
       let morphed = false;
@@ -222,6 +223,7 @@ function handle(msg) {
 
     case "scene_svg": {
       if (history[msg.index]) history[msg.index].scene_svg = msg.svg;
+      if (msg.index !== history.length - 1) break;
       const fig = flow.querySelector(`.scene-figure[data-idx="${msg.index}"]`);
       if (!fig) break;
       fig.classList.remove("awaiting-scene");
@@ -267,12 +269,18 @@ function handle(msg) {
 }
 
 function holdReveal(idx, proceed) {
-  releaseReveal(0); // flush any stale hold first
+  cancelReveal();
   pendingReveal = {
     idx,
     proceed,
     timer: setTimeout(() => releaseReveal(0), 12000), // failsafe: never stall the story
   };
+}
+
+function cancelReveal() {
+  if (!pendingReveal) return;
+  clearTimeout(pendingReveal.timer);
+  pendingReveal = null;
 }
 
 function releaseReveal(delay) {
@@ -439,6 +447,7 @@ function escapeHtml(s) {
 }
 
 function resetGame() {
+  cancelReveal();
   history = [];
   scrollTitle = null;
   ended = false;
