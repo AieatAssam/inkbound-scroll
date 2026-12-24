@@ -16,8 +16,23 @@ export function saveScroll({ title, history }) {
   });
 }
 
-export function listScrolls() {
-  return req("/api/scrolls");
+const DRAWING_RE = /^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/;
+
+// Scrolls kept before the server checked them may hold anything: drop
+// whatever is not a chapter, and any drawing that is not a plain PNG.
+export function tidyScroll(scroll) {
+  const chapters = Array.isArray(scroll.history) ? scroll.history : [];
+  return {
+    ...scroll,
+    history: chapters
+      .filter((h) => h && typeof h === "object")
+      .map((h) => (typeof h.drawing === "string" && DRAWING_RE.test(h.drawing)
+        ? h : { ...h, drawing: undefined })),
+  };
+}
+
+export async function listScrolls() {
+  return (await req("/api/scrolls")).map(tidyScroll);
 }
 
 export function deleteScroll(id) {
