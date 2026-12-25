@@ -30,6 +30,7 @@ randomized story that adapts to the drawings.
   (fate / gentle / funny / mysterious / brave / bittersweet), optional player
   seed idea; otherwise a 3-part randomized seed (setting × trouble × presence).
 - **Multiplayer** — 4-letter room codes; strokes sync live over websockets.
+  A refresh or dropped connection returns you to your seat automatically.
 - **Keepsakes** — with `DATABASE_URL` set, finished scrolls persist to
   Postgres (save / browse / delete via a small REST API); without it, no
   persistence controls exist at all. Either way every scroll exports as a
@@ -72,6 +73,7 @@ below to enable saving scrolls server-side.
 | `OPENROUTER_API_KEY` | **yes** | — | get one at [openrouter.ai/keys](https://openrouter.ai/keys); story generation and drawing recognition fail without it |
 | `DATABASE_URL` | no | — | optional; when set (e.g. `postgresql://localhost/inkbound`), finished scrolls persist to Postgres and can be browsed under "Finished Scrolls". When unset the game runs persistence-free — see above. |
 | `OPENROUTER_MODEL` | no | `google/gemini-2.5-flash` | any vision-capable OpenRouter model |
+| `ROOM_GRACE_SECONDS` | no | `900` | how long a room with nobody in it is kept, so players can refresh or reconnect without losing the story |
 | `OPENROUTER_SVG_MODEL` | no | `anthropic/claude-sonnet-4.5` | line-art model; `anthropic/claude-haiku-4.5` is the faster budget option |
 
 ## Persistence (optional)
@@ -127,6 +129,7 @@ Notes:
   — rooms currently live in one process's memory, so a second worker or
   a second instance behind a load balancer would split players into
   different rooms with the same code.
+- Rooms do not survive a restart: deploying ends every story in progress.
 - Put a reverse proxy (nginx, Caddy, or your platform's built-in one) in
   front for TLS; make sure it's configured to forward WebSocket upgrades
   (`Upgrade`/`Connection` headers) to `/ws`, not just plain HTTP.

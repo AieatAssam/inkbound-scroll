@@ -3,6 +3,7 @@ import { saveScroll, listScrolls, deleteScroll } from "./archive.js";
 import { scrollToPdf } from "./pdf.js";
 import { sanitizeSvg, playMorph, playScene } from "./inkmorph.js";
 import { audio } from "./audio.js";
+import { rememberRoom, recallRoom, forgetRoom, retryDelay } from "./rejoin.js";
 
 const $ = (id) => document.getElementById(id);
 
@@ -16,11 +17,15 @@ fetch("/api/config")
 
 // ── state ──
 let ws = null;
+let room = null;            // {code, seat} — the seat this tab holds and will return to
+let retries = 0;
+let retryTimer = null;
 let history = [];       // [{paragraphs, recognition?, kind?, drawing?, text?}]
 let scrollTitle = null;
 let ended = false;
 let storyStarted = false;
 let pendingReveal = null;   // {idx, proceed, timer} — narration held for the morph
+let telling = 0;            // bumped to silence narration still being revealed
 
 // ── screens / ui helpers ──
 function show(screenId) {
@@ -115,26 +120,76 @@ $("size-picker").addEventListener("click", (e) => {
 });
 
 // ── websocket ──
+const SEAT_REPLACED = 4001;  // server: this seat was reclaimed by a newer connection
+
 function connect(onOpen) {
+  hangUp();
   const proto = location.protocol === "https:" ? "wss" : "ws";
-  ws = new WebSocket(`${proto}://${location.host}/ws`);
-  ws.onopen = onOpen;
-  ws.onmessage = (e) => handle(JSON.parse(e.data));
-  ws.onclose = () => toast("Connection lost — refresh to rejoin.");
+  const sock = new WebSocket(`${proto}://${location.host}/ws`);
+  ws = sock;
+  // a socket we have moved on from must not touch the game
+  sock.onopen = () => sock === ws && onOpen();
+  sock.onmessage = (e) => sock === ws && handle(JSON.parse(e.data));
+  sock.onclose = (e) => sock === ws && dropped(e.code);
 }
 
+function hangUp() {
+  clearTimeout(retryTimer);
+  const old = ws;
+  ws = null;
+  old?.close();
+}
+
+function dropped(code) {
+  ws = null;
+  if (!room) return toast("Could not connect. Try again.");
+  if (code === SEAT_REPLACED) {
+    room = null;
+    return pause("This scroll is open in another tab.");
+  }
+  toast("Connection lost. Reconnecting…", 60000);
+  retryTimer = setTimeout(rejoin, retryDelay(retries++));
+}
+
+function rejoin() {
+  connect(() => send({ type: "join_room", ...room }));
+}
+
+// back on a network: the old socket may be dead without knowing it
+window.addEventListener("online", () => {
+  if (!room) return;
+  retries = 0;
+  rejoin();
+});
+// phone unlocked or tab shown again: do not sit out the rest of a long wait,
+// and after a long sleep do not trust a socket that still claims to be open
+const LONG_SLEEP = 30000;
+let hiddenAt = Infinity;
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+  } else if (room && (!ws || Date.now() - hiddenAt >= LONG_SLEEP)) {
+    rejoin();
+  }
+});
+
 function send(msg) {
-  if (ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+  if (ws?.readyState !== WebSocket.OPEN) return false;
+  ws.send(JSON.stringify(msg));
+  return true;
 }
 
 function handle(msg) {
   switch (msg.type) {
     case "room_joined":
+      if (room) toast("You are back in your scroll.");
+      room = { code: msg.code, seat: msg.seat };
+      rememberRoom(room);
+      retries = 0;
       $("room-code").textContent = msg.code;
       $("player-count").textContent = msg.players;
       show("game");
       unrollScroll();
-      if (!storyStarted && msg.players === 1) send({ type: "start_story" });
       break;
 
     case "players":
@@ -142,21 +197,11 @@ function handle(msg) {
       break;
 
     case "sync":
-      if (msg.title) {
-        storyStarted = true;
-        scrollTitle = msg.title;
-        $("scroll-title").textContent = msg.title;
-        history = msg.history || [];
-        renderHistory();
-        ended = msg.ended;
-        if (ended) showEnding();
-        else if (msg.request) showRequest(msg.request);
-      } else {
-        send({ type: "start_story" });
-      }
+      sync(msg);
       break;
 
     case "thinking":
+      $("pause-panel").classList.add("hidden");
       $("thinking").classList.remove("hidden");
       lockPanels();
       break;
@@ -260,12 +305,84 @@ function handle(msg) {
       break;
 
     case "error":
+      if (msg.reason === "no_room") return roomGone(msg.message);
+      if (msg.reason === "start_failed") pause("The story could not begin.", true);
       $("thinking").classList.add("hidden");
       releaseReveal(0);
       unlockPanels();
       toast(msg.message);
       break;
   }
+}
+
+// catch up with the room after joining, refreshing or reconnecting
+function sync(msg) {
+  stopTelling();
+  $("pause-panel").classList.add("hidden");
+  $("thinking").classList.toggle("hidden", !msg.busy);
+  if (!msg.history.length) {
+    if (msg.start_failed) pause("The story could not begin.", true);
+    else if (!msg.busy) send({ type: "start_story" });
+    return;
+  }
+
+  // an unfinished drawing or sentence survives a drop if the turn is still open
+  const sameTurn = msg.history.length === history.length;
+  const draft = sameTurn ? $("write-input").value : "";
+  if (!sameTurn) brush.clear();
+  // and a reader who had scrolled up keeps their place
+  const area = $("scroll-area");
+  const place = history.length && !atUnrollingEdge() ? area.scrollTop : null;
+
+  storyStarted = true;
+  scrollTitle = msg.title;
+  $("scroll-title").textContent = msg.title;
+  history = msg.history;
+  renderHistory();
+  if (msg.ended) {
+    if (!ended) showEnding();
+    ended = true;
+  } else {
+    showRequest(msg.request);
+    $("write-input").value = draft;
+    if (msg.busy) lockPanels();
+  }
+  if (place !== null) requestAnimationFrame(() => (area.scrollTop = place));
+}
+
+// the story cannot go on by itself: say why, and offer a retry if one could help
+function pause(text, canRetry = false) {
+  stopTelling();
+  $("brush-panel").classList.add("hidden");
+  $("write-panel").classList.add("hidden");
+  $("thinking").classList.add("hidden");
+  $("pause-text").textContent = text;
+  $("btn-retry").classList.toggle("hidden", !canRetry);
+  $("pause-panel").classList.remove("hidden");
+  scrollDown();
+}
+
+function roomGone(message) {
+  const returning = room;
+  hangUp();
+  room = null;
+  forgetRoom();
+  if (!$("game").classList.contains("active")) {
+    toast(returning ? "That room has closed. Begin a new scroll." : message);
+  } else if (ended) {
+    toast("The room has closed. Your finished scroll is still here.");
+  } else {
+    toast("The room has closed.");
+    pause(history.length
+      ? "This room has closed. You can read the story here until you leave."
+      : "This room has closed.");
+  }
+}
+
+function stopTelling() {
+  telling++;
+  cancelReveal();
+  audio.penStop();
 }
 
 function holdReveal(idx, proceed) {
@@ -288,7 +405,8 @@ function releaseReveal(delay) {
   const { proceed, timer } = pendingReveal;
   clearTimeout(timer);
   pendingReveal = null;
-  if (delay) setTimeout(proceed, delay);
+  const mine = telling;
+  if (delay) setTimeout(() => mine === telling && proceed(), delay);
   else proceed();
 }
 
@@ -338,6 +456,7 @@ function appendParagraph(text, instant = false) {
     p.style.animation = "none";
     p.style.opacity = 1;
     p.style.transform = "none";
+    p.style.filter = "none";
   }
   flow.appendChild(p);
   scrollDown();
@@ -384,8 +503,10 @@ function appendContribution(entry, instant = false) {
 
 function revealParagraphs(paragraphs, done) {
   let i = 0;
+  const mine = telling;
   if (paragraphs.length) audio.penStart();
   const next = () => {
+    if (mine !== telling) return;
     if (i >= paragraphs.length) {
       audio.penStop();
       return done?.();
@@ -424,13 +545,16 @@ function unlockPanels() {
   $("btn-submit-write").disabled = false;
 }
 
+function atUnrollingEdge() {
+  const area = $("scroll-area");
+  return area.scrollHeight - area.scrollTop - area.clientHeight < 160;
+}
+
 function scrollDown(force = false) {
   const area = $("scroll-area");
   // follow the story only while the reader is already at the unrolling edge;
   // if they scrolled up to read, never yank them back down
-  const nearBottom =
-    area.scrollHeight - area.scrollTop - area.clientHeight < 160;
-  if (!force && !nearBottom) return;
+  if (!force && !atUnrollingEdge()) return;
   requestAnimationFrame(() => (area.scrollTop = area.scrollHeight));
 }
 
@@ -447,7 +571,11 @@ function escapeHtml(s) {
 }
 
 function resetGame() {
-  cancelReveal();
+  stopTelling();
+  hangUp();
+  room = null;
+  retries = 0;
+  forgetRoom();
   history = [];
   scrollTitle = null;
   ended = false;
@@ -457,12 +585,11 @@ function resetGame() {
   $("ending-panel").classList.add("hidden");
   $("brush-panel").classList.add("hidden");
   $("write-panel").classList.add("hidden");
+  $("pause-panel").classList.add("hidden");
+  $("thinking").classList.add("hidden");
   $("scroll-title").textContent = "A new scroll unrolls…";
   $("drawing-prompt").textContent = "";
-  ws?.close();
-  ws = null;
   unrolled = false;
-  audio.penStop();
   audio.brushStop();
   audio.paintStop();
 }
@@ -470,7 +597,10 @@ function resetGame() {
 // ── lobby actions ──
 $("btn-new-scroll").onclick = () => {
   resetGame();
-  connect(() => send({ type: "create_room", config: lobbyConfig() }));
+  connect(() => {
+    send({ type: "create_room", config: lobbyConfig() });
+    send({ type: "start_story" });
+  });
 };
 
 $("btn-join").onclick = () => {
@@ -480,7 +610,25 @@ $("btn-join").onclick = () => {
   connect(() => send({ type: "join_room", code }));
 };
 
+// refreshed mid-story: go back to the same seat
+room = recallRoom();
+if (room) {
+  toast("Returning to your scroll…", 60000);
+  rejoin();
+}
+
 // ── game actions ──
+$("btn-leave").onclick = () => {
+  const code = room?.code;
+  resetGame();
+  show("lobby");
+  if (code) toast(`You left room ${code}. Its code brings you back for a while.`);
+};
+
+$("btn-retry").onclick = () => {
+  if (!send({ type: "start_story" })) toast("Still reconnecting. Try again in a moment.");
+};
+
 $("btn-clear").onclick = () => {
   brush.clear();
   send({ type: "clear_canvas" });
@@ -494,12 +642,13 @@ $("btn-undo").onclick = () => {
 
 $("btn-submit").onclick = () => {
   if (brush.isEmpty()) return toast("The scroll awaits your brush…");
-  lockPanels();
-  send({
-    type: "submit_contribution",
-    contribution: { kind: "draw", image: brush.toDataURL() },
-  });
+  submit({ kind: "draw", image: brush.toDataURL() });
 };
+
+function submit(contribution) {
+  if (send({ type: "submit_contribution", contribution })) lockPanels();
+  else toast("Still reconnecting. Try again in a moment.");
+}
 
 $("btn-submit-write").onclick = submitWrite;
 $("write-input").addEventListener("keydown", (e) => {
@@ -509,11 +658,7 @@ $("write-input").addEventListener("keydown", (e) => {
 function submitWrite() {
   const text = $("write-input").value.trim();
   if (!text) return toast("Write a few words first…");
-  lockPanels();
-  send({
-    type: "submit_contribution",
-    contribution: { kind: "write", text },
-  });
+  submit({ kind: "write", text });
 }
 
 // ── ending actions ──
@@ -563,11 +708,17 @@ async function renderArchive() {
     card.innerHTML = `
       <h3>${escapeHtml(s.title || "Untitled Scroll")}</h3>
       <span class="meta">${new Date(s.savedAt).toLocaleString()} · ${s.history.length} chapters</span>
-      ${firstDrawing ? `<img src="${firstDrawing}" alt="first drawing">` : ""}
       <div class="row">
         <button class="btn" data-act="pdf">PDF</button>
         <button class="btn btn-ghost" data-act="del">Burn</button>
       </div>`;
+    if (firstDrawing) {
+      // never through innerHTML: a kept scroll can hold anything
+      const img = document.createElement("img");
+      img.src = firstDrawing;
+      img.alt = "first drawing";
+      card.querySelector(".row").before(img);
+    }
     card.querySelector('[data-act="pdf"]').onclick = () => scrollToPdf(s);
     card.querySelector('[data-act="del"]').onclick = async () => {
       await deleteScroll(s.id);

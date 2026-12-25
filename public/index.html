@@ -185,7 +185,8 @@
 <section id="game" class="screen">
   <header class="game-header">
     <span id="scroll-title" class="scroll-title">A new scroll unrolls…</span>
-    <span class="room-info">room <b id="room-code">—</b> · <span id="player-count">1</span> brush(es)</span>
+    <span class="room-info">room <b id="room-code">—</b> · <span id="player-count">1</span> brush(es)
+      <button id="btn-leave" class="btn btn-ghost">Leave</button></span>
   </header>
 
   <div class="scroll-area" id="scroll-area">
@@ -204,6 +205,12 @@
               d="M30,8 C44,7 53,18 52,30 C51,44 40,53 28,52 C16,51 7,41 8,29 C9,18 17,10 27,8.5"/>
           </svg>
           <span>the ink settles…</span>
+        </div>
+
+        <!-- the story cannot go on by itself -->
+        <div id="pause-panel" class="ending-panel hidden" role="status">
+          <p id="pause-text"></p>
+          <button id="btn-retry" class="btn btn-primary">Try Again</button>
         </div>
 
         <!-- draw contribution -->
