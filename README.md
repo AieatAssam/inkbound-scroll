@@ -46,7 +46,7 @@ randomized story that adapts to the drawings.
 
 ## Quick start (local)
 
-Requires **Python 3.10+** and an [OpenRouter](https://openrouter.ai/keys) API key.
+Requires **Python 3.11+** and an [OpenRouter](https://openrouter.ai/keys) API key.
 
 ```bash
 git clone https://github.com/AieatAssam/inkbound-scroll.git
